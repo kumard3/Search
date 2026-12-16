@@ -41,6 +41,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import SkipTest
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -87,6 +88,11 @@ class Page(BaseHTTPRequestHandler):
               <shut-thing style="display:block;width:100px;height:30px"></shut-thing>
               <script>customElements.define('shut-thing', class extends HTMLElement {
                 constructor() { super(); this.attachShadow({ mode: 'closed' }).innerHTML = '<b>hidden</b>'; } });</script>"""
+        elif url.path == "/memory":
+            body = FORM + """<script>
+              window.retained = new Uint8Array(32 * 1024 * 1024);
+              window.retained.fill(42);
+            </script>"""
         else:
             body = FORM
         data = body.encode()
@@ -171,6 +177,11 @@ def node(read, role, name):
 
 def agents(action="state", **f):
     return sv.cmd({"do": "agents", "action": action, **f})
+
+
+def focus(windows):
+    return (windows["frontmostPID"], windows["keyWindow"],
+            [w["n"] for w in windows["windows"] if w["front"]])
 
 
 def until(check, within=10):
@@ -638,8 +649,11 @@ def main():
             n = f.send("tools/call", {"name": "list_tabs", "arguments": {}})
             t.ok("always: asked", until(lambda: agents().get("state") == "asking"), agents())
             st = agents("draw")
+            usable = st["usable"]
+            no_vault = "this copy of Search has nowhere safe to keep it"
             t.ok("always: not offered when Python started it", st.get("offersAlways") is False
-                 and "isn't an agent's own program" in st.get("noAlways", "") and st.get("alwaysDrawn") is False, st)
+                 and ("isn't an agent's own program" if usable else no_vault) in st.get("noAlways", "")
+                 and st.get("alwaysDrawn") is False, st)
             try:
                 agents("click", on="always")
                 t.ok("always: no box to click", False)
@@ -672,11 +686,20 @@ def main():
             t.ok("always: the launcher is the program examined", os.path.realpath(st.get("launcher", {}).get("path", "")) == os.path.realpath(launcher)
                  and st["launcher"].get("adhoc") is True, st.get("launcher"))
             t.ok("always: not offered for an ad-hoc launcher", st.get("offersAlways") is False
-                 and "named developer" in st.get("noAlways", ""), st.get("noAlways"))
+                 and ("named developer" if usable else no_vault) in st.get("noAlways", ""), st.get("noAlways"))
             g.close()
 
             # Its requirement remembered, as a signed launcher's would be.
             time.sleep(11)
+            if not usable:
+                try:
+                    agents("trust", client="Claude Code", requirement=requirement)
+                except RuntimeError as e:
+                    t.ok("always: a build without keychain access refuses to remember an agent",
+                         "nothing remembered" in str(e) and not agents()["trusted"], str(e))
+                else:
+                    t.ok("always: a build without keychain access refuses to remember an agent", False)
+                raise SkipTest("remembered approvals in the real keychain require a provisioned build")
             st = agents("trust", client="Claude Code", requirement=requirement)
             t.ok("always: kept in this world's keychain item", st.get("usable") is True
                  and [e["requirement"] for e in st.get("trusted", [])] == [requirement], st)
@@ -804,6 +827,8 @@ def main():
             r.close()
             time.sleep(11)
             agents("trust", client="Claude Code", requirement=requirement)
+        except SkipTest as skipped:
+            print(f"  SKIP {skipped}")
         finally:
             subprocess.run(["rm", "-rf", folder])
 
@@ -829,11 +854,24 @@ def main():
         t.ok("space: the target window stays unordered and the current space stays on screen",
              target.get("shown") is False and sv.cmd({"do": "space"}).get("current") == first, after)
         t.ok("space: the frontmost app, key window and front browser are unchanged",
-             all(before[k] == after[k] for k in ("frontmostPID", "keyWindow"))
-             and {w["n"] for w in before["windows"] if w["front"]} == {w["n"] for w in after["windows"] if w["front"]},
-             (before, after))
+             focus(before) == focus(after), (focus(before), focus(after)))
         s.close()
         t.ok("space: let go", until(lambda: agents().get("connected") is False), agents())
+        sv.cmd({"do": "profile", "action": "new", "name": "Agent Work"})
+        before = sv.cmd({"do": "windows"})
+        s = Client("profiles", flags=["--profile", "Agent Work"]); clients.append(s)
+        n = s.send("tools/call", {"name": "open_tab", "arguments": {"url": f"{BASE}/form?profile"}})
+        t.ok("profile: the requested profile is named in the question",
+             until(lambda: agents().get("state") == "asking") and "Agent Work" in agents().get("askedFor", ""), agents())
+        agents("allow")
+        opened, err = said("open_tab", {}, s.answer(n))
+        after = sv.cmd({"do": "windows"})
+        work = next((w for w in after["windows"] if w["profile"] == "Agent Work"), {})
+        t.ok("profile: the agent opens its tab in the other profile without taking focus",
+             not err and opened["url"] in work.get("tabs", []) and work.get("shown") is False
+             and focus(before) == focus(after), (work, focus(before), focus(after)))
+        s.close()
+        t.ok("profile: let go", until(lambda: agents().get("connected") is False), agents())
         sv.cmd({"do": "space", "action": "go", "index": 1}); time.sleep(1)
         for flags in (["--space", "Nowhere"], ["--profile", "Nobody"]):
             time.sleep(11)

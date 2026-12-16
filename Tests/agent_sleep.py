@@ -23,8 +23,8 @@ def connect(clients, name, flags=(), sees_tabs=False):
     return client
 
 
-def open_tab(client, name):
-    out, err = client.tool("open_tab", url=f"{ac.BASE}/form?{name}", look=False)
+def open_tab(client, name, path="form"):
+    out, err = client.tool("open_tab", url=f"{ac.BASE}/{path}?{name}", look=False)
     assert not err and out.get("page"), out
     return out
 
@@ -56,7 +56,7 @@ def main():
         bench = f"{ac.BASE}/bench"
         sv.cmd({"do": "open", "url": bench})
         a = connect(clients, "Claude Code")
-        idle = open_tab(a, "idle")
+        idle = open_tab(a, "idle", path="memory")
         since = time.monotonic()
         active = open_tab(a, "active")
         before = tabs()[idle["url"]]
