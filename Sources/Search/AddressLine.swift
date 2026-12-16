@@ -105,6 +105,8 @@ struct AddressLine: View {
         @State private var line = ViewAnchor.Box()
         @State private var options = ViewAnchor.Box()
 
+        private var arc: Bool { prefs.arcLook && !towardsWindow }
+
         private var pageURL: URL? { tab.page?.url ?? tab.address }
         private var address: String { pageURL?.absoluteString ?? "" }
 
@@ -114,7 +116,7 @@ struct AddressLine: View {
         /// that starts with a right-to-left label otherwise turns the whole
         /// line around, and its labels read in another order.
         private var shown: String {
-            let text = pageURL.map { Address.displayed($0, siteOnly: prefs.siteOnlyAddress && tab.isWeb) } ?? ""
+            let text = pageURL.map { Address.displayed($0, siteOnly: (prefs.siteOnlyAddress || arc) && tab.isWeb) } ?? ""
             return text.allSatisfy(\.isASCII) ? text : "\u{200E}" + text
         }
 
@@ -132,9 +134,10 @@ struct AddressLine: View {
         }
 
         private var words: some View {
-            Text(address.isEmpty ? "Search or enter address" : shown)
-                .font(.system(size: bare ? 13 : 12, weight: bare ? .medium : .regular))
-                .foregroundStyle(address.isEmpty ? greys.faint : bare || prefs.highContrastText ? Palette.ink : greys.muted)
+            Text(address.isEmpty ? (arc ? "Search or Enter URL..." : "Search or enter address") : shown)
+                .font(.system(size: arc ? ArcLook.title : bare ? 13 : 12, weight: bare && !arc ? .medium : .regular))
+                .foregroundStyle(arc ? (address.isEmpty ? ArcLook.placeholder : ArcLook.host)
+                                 : address.isEmpty ? greys.faint : bare || prefs.highContrastText ? Palette.ink : greys.muted)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 // Where it is drawn, for the bench (`columnscroll`). Test runs only.
@@ -167,9 +170,22 @@ struct AddressLine: View {
         private var editing: Bool { browser.editingInline && (!pane || browser.activeID == tab.id) }
 
         var body: some View {
-            HStack(spacing: 6) {
+            HStack(spacing: arc ? 9 : 6) {
+                if arc && (address.isEmpty || editing) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(ArcLook.glyph)
+                        .frame(width: 10)
+                }
                 if editing {
-                    AddressField(browser: browser, size: 12)
+                    AddressField(browser: browser, size: arc ? ArcLook.title : 12)
+                } else if arc {
+                    label
+                    Spacer(minLength: 0)
+                    if tab.isWeb {
+                        button("link", help: "Copy Address") { browser.copyAddress(of: tab) }
+                        siteSettings
+                    }
                 } else {
                     // Show only the site, as Arc with Show Full URLs off: the
                     // site centred, a link before it that copies the whole
@@ -194,25 +210,19 @@ struct AddressLine: View {
                     }
                     if let trailing { trailing }
                     // The site card (#1240), for a page on the web.
-                    if tab.isWeb {
-                        button("slider.horizontal.3", help: "Site Settings") {
-                            guard let under = line.view, let from = options.view else { return }
-                            SiteCardPanel.toggle(for: tab, in: browser, under: under, button: from, trailing: cardAtEnd)
-                        }
-                        .background(ViewAnchor(box: options))
-                    }
+                    if tab.isWeb { siteSettings }
                 }
             }
             .font(.system(size: 12))
-            .padding(.leading, 10)
-            .padding(.trailing, editing || !tab.isWeb ? 10 : 4)
+            .padding(.leading, arc ? 11 : 10)
+            .padding(.trailing, arc ? (editing || !tab.isWeb ? 11 : 2) : editing || !tab.isWeb ? 10 : 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: height)
             // With Show only the site, Arc's bare line: the site on the
             // row's own ground, the field's grey only under the pointer
             // and while it's typed in.
-            .background(bare && !editing && !hovered ? .clear : greys.hover,
-                        in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .background(arc ? ArcLook.field : bare && !editing && !hovered ? .clear : greys.hover,
+                        in: RoundedRectangle(cornerRadius: arc ? ArcLook.radius : 9, style: .continuous))
             .onHover { hovered = $0 }
             .background(ViewAnchor(box: line))
             .contentShape(Rectangle())
@@ -264,12 +274,26 @@ struct AddressLine: View {
             }
         }
 
+        private var siteSettings: some View {
+            button("slider.horizontal.3", help: "Site Settings") {
+                guard let under = line.view, let from = options.view else { return }
+                SiteCardPanel.toggle(for: tab, in: browser, under: under, button: from, trailing: cardAtEnd)
+            }
+            .background(ViewAnchor(box: options))
+        }
+
         private func button(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
                 Image(systemName: symbol)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(greys.muted)
-                    .frame(width: 22, height: 22)
+                    .font(.system(size: arc ? 12 : 11, weight: .medium))
+                    .foregroundStyle(arc ? ArcLook.glyph : greys.muted)
+                    .frame(width: arc ? 18 : 22, height: arc ? 18 : 22)
+                    .overlay {
+                        if arc && symbol != "link" {
+                            RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(ArcLook.glyph, lineWidth: 1.3)
+                        }
+                    }
+                    .padding(arc ? 2 : 0)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

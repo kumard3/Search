@@ -648,8 +648,8 @@ final class Preferences: ObservableObject {
         didSet { store.set(showsPlayer, forKey: "sidebar.player") }
     }
     /// One tab's line in the column, and the size its title is set in.
-    var sideRow: CGFloat { iconColumn ? Metrics.iconTile : roomyTabs ? 36 : 28 }
-    var sideTitle: CGFloat { roomyTabs ? 14 : 12.5 }
+    var sideRow: CGFloat { iconColumn ? Metrics.iconTile : arcLook ? ArcLook.row : roomyTabs ? 36 : 28 }
+    var sideTitle: CGFloat { arcLook ? ArcLook.title : roomyTabs ? 14 : 12.5 }
     /// A pinned square at its tallest in the column (SideBar.square).
     var pinSquare: CGFloat { SideBar.square(roomy: roomyTabs, squares: roomySquares) }
     /// How wide the column is. Pulled by its edge, and remembered.
@@ -1698,6 +1698,10 @@ final class Preferences: ObservableObject {
     }
     nonisolated static let spaceHeadingKey = "spaces.heading"
     var showsSpaceHeading: Bool { spaceHeading && usesSpaces }
+    @Published var arcLook: Bool {
+        didSet { store.set(arcLook, forKey: Preferences.arcLookKey) }
+    }
+    nonisolated static let arcLookKey = "spaces.arcLook"
     /// Past the last space, go to the first instead of the New Space card
     /// (and before the first, to the last). Off unless asked for: today a
     /// swipe past the end still opens that card (idea 449, #2271).
@@ -2557,6 +2561,7 @@ final class Preferences: ObservableObject {
         spaceDots = store.bool(forKey: Preferences.spaceDotsKey)
         spacePlus = store.object(forKey: Preferences.spacePlusKey) as? Bool ?? true
         spaceHeading = store.bool(forKey: Preferences.spaceHeadingKey)
+        arcLook = store.bool(forKey: Preferences.arcLookKey)
         wrapSpaces = store.bool(forKey: Preferences.wrapSpacesKey)
         spreadDoor = store.bool(forKey: Preferences.spreadDoorKey)
         spreadPages = store.bool(forKey: Preferences.spreadPagesKey)
