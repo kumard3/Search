@@ -267,6 +267,11 @@ private struct PaneLayers: View {
             // the stage's.
             Page(tab: tab, holdsPage: false, corner: corner, squareTop: squareTop, browser: browser)
 
+            if focused, browser.prefs.arcLook {
+                DevBar(browser: browser, tab: tab)
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+
             if focused {
                 if browser.fieldShowing {
                     CursorGround()
