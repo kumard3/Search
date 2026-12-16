@@ -1416,6 +1416,8 @@ final class Bench {
                         "folded": b.folded, "open": b.isOpen, "shut": b.shut,
                     ]
                 }, "closedWindows": Browsers.lastClosedAt != nil, "keptAway": Browsers.keptAway,
+                   "frontmostPID": NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0,
+                   "keyWindow": NSApp.keyWindow?.windowNumber ?? 0,
                    "littles": LittleWindow.all.map { $0.tab.address?.absoluteString ?? "" }])
             }
 

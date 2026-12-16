@@ -1159,6 +1159,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// A bench tab a coding agent opened (AgentControl): marked as its own
     /// in the row, and kept to the web.
     var agent = false
+    var agentLastUsed = ProcessInfo.processInfo.systemUptime
 
     /// The tab whose page opened this one, when a script did. Sign-in flows
     /// hand you back to it when they are done.
@@ -2791,7 +2792,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     /// that can't come back, which is why the browser asks `unsaved` first.
     func sleep(picture: Data?, showingConfirmation: Bool = false) {
         guard markdown == nil else { return }
-        guard let url = address, let built else { return }
+        guard let built, let url = address ?? (agent ? built.url ?? URL(string: "about:blank") : nil) else { return }
         memory = built.interactionState
         // A private tab's stays in memory: nothing of one is written down.
         self.picture = picture.map { KeptPicture($0, inMemory: shy) }
@@ -3152,6 +3153,7 @@ final class Tab: ObservableObject, Identifiable, HandsKeysBack {
     @discardableResult
     func wake() -> Bool {
         guard let url = pending else { return false }
+        if agent, !AgentControl.shared.makeRoom(for: self) { return false }
         if markdown != nil {
             pending = nil
             return true

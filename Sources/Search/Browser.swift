@@ -11866,13 +11866,13 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
         // in front of what you are looking at.
         if opener.agent {
             let tab = Tab(bench: true, configuration: configuration)
+            guard AgentControl.shared.adopt(tab, from: opener) else { return nil }
             tab.agent = true
             tab.opener = from
             if clicked { opener.popupGesture.opened(tab.id) }
             prepare(tab)
             tabs.append(tab)
             if let url = action.request.url { tab.setAddressOptimistically(url) }
-            AgentControl.shared.adopted(tab, from: opener)
             return tab.web
         }
         // A new window the peek in front asks for on a click — a
