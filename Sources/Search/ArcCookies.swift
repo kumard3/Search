@@ -26,9 +26,12 @@ enum ArcCookies {
 
     @MainActor static func bringIn() {
         let file = Store.file("arc-cookies.json")
-        guard let data = try? Data(contentsOf: file) else { return }
-        try? FileManager.default.removeItem(at: file)
-        guard let all = try? JSONDecoder().decode([String: [Item]].self, from: data) else { return }
+        guard let found = try? FileManager.default.attributesOfItem(atPath: file.path) else { return }
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard (found[.ownerAccountID] as? NSNumber)?.uint32Value == getuid(),
+              (found[.posixPermissions] as? NSNumber)?.intValue == 0o600,
+              let data = try? Data(contentsOf: file),
+              let all = try? JSONDecoder().decode([String: [Item]].self, from: data) else { return }
         for (space, items) in all {
             guard let id = UUID(uuidString: space) else { continue }
             let jar = Spaces.store(for: id).httpCookieStore
