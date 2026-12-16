@@ -212,7 +212,7 @@ private struct RailItem: View {
         Button(action: act) {
             VStack(spacing: 5) {
                 Image(systemName: page.symbol).font(.system(size: 17))
-                Text(page.title).font(.system(size: 10.5, weight: .semibold))
+                Text(page.title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(on ? ArcLook.ink : ArcLook.hex(0xA09FAB))
             .frame(width: ArcLook.rail - 5, height: 52.5)
@@ -241,7 +241,7 @@ struct LibraryView: View {
 
     private var rail: some View {
         VStack(spacing: 14.5) {
-            Spacer(minLength: 0)
+            Color.clear.frame(height: 177 - Metrics.strip - 14.5)
             ForEach(LibraryPage.allCases, id: \.self) { item in
                 RailItem(page: item, on: item == page) { choose(item) }
             }
