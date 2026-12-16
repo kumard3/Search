@@ -293,8 +293,10 @@ struct Command: Identifiable {
         Command("view.ask", "Ask About This Page…", .view, nil) { $0.askAboutPage() },
         // No key until you give one: Arc's ⇧⌘2 is a shifted digit, which
         // the menus read as a different character on many keyboards.
-        Command("view.capture", "Capture…", .view, nil) { $0.toggleSnap() },
+        Command("view.capture", "Capture…", .view, KeyCombo("2", shift: true)) { $0.toggleSnap() },
         Command("view.captureFull", "Capture Full Page", .view, nil) { $0.captureFullPage() },
+        Command("view.library", "Library", .view, KeyCombo("l", shift: true)) { $0.openLibrary($0.prefs.libraryLast) },
+        Command("view.devTools", "Developer Tools", .view, KeyCombo("f12", command: false)) { $0.toggleWebInspector() },
         Command("view.network", "Show Network Inspector", .view, nil) { $0.showWebNetwork() },
         Command("view.clearCookies", "Clear Cookies and Refresh", .view, nil) { $0.clearCookiesAndRefresh() },
         Command("view.source", "View Source", .view, KeyCombo("u", option: true)) { $0.viewSource() },
@@ -389,7 +391,7 @@ struct Command: Identifiable {
         Command("tabs.copyAddress", "Copy Address", .tabs, KeyCombo("c", shift: true)) { $0.copyAddress() },
         Command("tabs.copyMarkdown", "Copy as Markdown Link", .tabs, nil) { $0.copyMarkdownLink() },
         Command("tabs.copyQuote", "Copy as Quote", .tabs, nil) { $0.copyQuote() },
-        Command("tabs.clearUnpinned", "Clear Unpinned Tabs", .tabs, nil) { $0.clearTabs() },
+        Command("tabs.clearUnpinned", "Clear Unpinned Tabs", .tabs, KeyCombo("k", shift: true)) { $0.clearTabs() },
         Command("tabs.pasteAndGo", "Paste and Go", .tabs, KeyCombo("v", shift: true)) { $0.pasteAndGo() },
         Command("tabs.closeOthers", "Close Other Tabs", .tabs, nil) { browser in
             if let tab = browser.active { browser.closeOthers(but: tab) }
