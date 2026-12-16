@@ -637,8 +637,11 @@ final class Preferences: ObservableObject {
     /// edge otherwise (the width pulled is kept for when titles come back),
     /// and never under the least width while narrowing to the strip is on.
     var columnWidth: CGFloat {
-        iconColumn ? Metrics.iconColumn : narrowsToIcons ? max(Metrics.sideMin, sideWidth) : sideWidth
+        (iconColumn ? Metrics.iconColumn : narrowsToIcons ? max(Metrics.sideMin, sideWidth) : sideWidth) + libraryExtra
     }
+    @Published var library: LibraryPage?
+    @Published var libraryHover = false
+    var libraryExtra: CGFloat { arcLook && library != nil && !iconColumn ? ArcLook.libraryExtra : 0 }
     /// The column's width as the page beside it is laid out: the icons'
     /// while they are opened over the page (iconsOpened).
     var laidColumnWidth: CGFloat { iconsOpened ? Metrics.iconColumn : columnWidth }

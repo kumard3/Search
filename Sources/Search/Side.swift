@@ -19,6 +19,8 @@ enum ArcLook {
     static let card: CGFloat = 8
     static let cardRadius: CGFloat = 8
     static let pitch: CGFloat = 17
+    static let libraryExtra: CGFloat = 60
+    static let rail: CGFloat = 75
 
     static let ground = LinearGradient(stops: [.init(color: hex(0x0E0E1F), location: 0), .init(color: hex(0x100E1F), location: 0.5),
                                                .init(color: hex(0x140D1F), location: 1)], startPoint: .top, endPoint: .bottom)
@@ -628,6 +630,19 @@ struct SideBar: View {
         .environment(\.colorScheme, prefs.arcLook ? .dark : colourScheme)
         .frame(width: width)
         .frame(maxHeight: .infinity)
+        .overlay(alignment: .bottomLeading) {
+            if prefs.arcLook, prefs.libraryHover, prefs.library == nil {
+                LibraryTip(browser: browser, loot: browser.loot)
+                    .padding(.horizontal, ArcLook.inset)
+                    .padding(.bottom, SideBar.footBox + 4)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay {
+            if prefs.arcLook, let page = prefs.library {
+                LibraryView(browser: browser, prefs: prefs, page: page)
+            }
+        }
         .onHover { inColumn = $0 }
         // ⌘S to icons only while the edge is held takes the edge away, and
         // its gesture ends without onEnded: let go of the held width too.
@@ -770,7 +785,7 @@ struct SideBar: View {
                         }
                     }
                     .onEnded { _ in
-                        if let live { prefs.sideWidth = live }
+                        if let live { prefs.sideWidth = live - prefs.libraryExtra }
                         live = nil
                         grabbed = nil
                         letGo += 1
@@ -2760,6 +2775,7 @@ private struct SideFoot: View {
             }
         } else if prefs.arcLook {
             HStack(spacing: 0) {
+                LibraryDoor(prefs: prefs)
                 FetchDoor(browser: browser, gauge: gauge, arrowEdge: prefs.sidePosition == .right ? .leading : .trailing, live: live)
                 Spacer(minLength: 0)
                 SpaceButtons(browser: browser, squeezes: true, plus: false)

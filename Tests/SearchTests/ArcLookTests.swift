@@ -37,4 +37,43 @@ final class ArcLookTests: XCTestCase {
         Store.settings.removeObject(forKey: key)
         XCTAssertFalse(Preferences().arcLook)
     }
+
+    func testLibraryLists() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func tab(_ title: String, ago: TimeInterval) -> Archived {
+            Archived(url: URL(string: "https://\(title).com/x")!, title: title, closed: now.addingTimeInterval(-ago))
+        }
+        let tabs = [tab("a", ago: 60), tab("b", ago: 120), tab("c", ago: 3 * 86_400), tab("d", ago: 20 * 86_400)]
+        XCTAssertEqual(LibraryList.within(tabs, .any, now: now, calendar: calendar).count, 4)
+        XCTAssertEqual(LibraryList.within(tabs, .week, now: now, calendar: calendar).map(\.title), ["a", "b", "c"])
+        let today = LibraryList.within(tabs, .today, now: now, calendar: calendar)
+        XCTAssertEqual(LibraryList.days(today, calendar: calendar).map(\.tabs.count), [today.count])
+        XCTAssertEqual(LibraryList.days(tabs, calendar: calendar).map(\.tabs.count).reduce(0, +), 4)
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("library-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let shot = folder.appendingPathComponent("Shot one.png"), doc = folder.appendingPathComponent("a.pdf")
+        for file in [shot, doc] { try Data([0]).write(to: file) }
+        let kept = [shot, doc, folder.appendingPathComponent("gone.png")].map {
+            Keep(name: $0.lastPathComponent, from: "", path: $0.path, date: now, address: nil)
+        }
+        XCTAssertEqual(LibraryList.media(kept).map(\.name), ["Shot one.png"])
+        XCTAssertEqual(LibraryList.media(kept, matching: "nothing").count, 0)
+        XCTAssertEqual(LibraryList.recent(kept, limit: 1).count, 1)
+    }
+
+    @MainActor func testLibraryWidensTheColumn() {
+        let prefs = Shared.prefs
+        let before = (prefs.arcLook, prefs.library, prefs.sideWidth)
+        defer { (prefs.arcLook, prefs.library, prefs.sideWidth) = before }
+        prefs.arcLook = true
+        prefs.library = nil
+        let base = prefs.columnWidth
+        prefs.library = .media
+        if !prefs.iconColumn { XCTAssertEqual(prefs.columnWidth, base + ArcLook.libraryExtra) }
+        prefs.arcLook = false
+        XCTAssertEqual(prefs.libraryExtra, 0)
+    }
 }
