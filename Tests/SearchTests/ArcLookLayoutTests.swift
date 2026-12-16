@@ -25,6 +25,8 @@ final class ArcLookLayoutTests: XCTestCase {
         prefs.arcLook = true
         prefs.hidesNewTabRow = false
         prefs.splitView = false
+        prefs.usesSpaces = true
+        for index in 0..<12 { browser.addSpace(named: "s\(index)", icon: index % 3 == 0 ? "🫣" : nil) }
         browser.tabs.last?.restore(url: URL(string: "https://example.com/")!, title: "example")
         for width in [225.0, 241.0, 251.0] {
             prefs.sideWidth = width
