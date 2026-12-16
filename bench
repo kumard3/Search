@@ -227,6 +227,9 @@ def main(argv):
         if len(args) not in (1, 2) or args[1:] not in ([], ["private"]): sys.exit("usage: bench open URL [private]")
         request["url"] = args[0]
         if args[1:] == ["private"]: request["private"] = True
+    elif verb == "devmode":
+        if len(args) != 2 or args[1] not in ("on", "off"): sys.exit("usage: bench devmode ID on|off")
+        request["id"], request["set"] = args[0], args[1] == "on"
     elif verb == "go":
         if len(args) != 2: sys.exit("usage: bench go ID URL")
         request["id"], request["url"] = args
