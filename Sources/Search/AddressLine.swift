@@ -224,6 +224,13 @@ struct AddressLine: View {
             .background(arc ? ArcLook.field : bare && !editing && !hovered ? .clear : greys.hover,
                         in: RoundedRectangle(cornerRadius: arc ? ArcLook.radius : 9, style: .continuous))
             .onHover { hovered = $0 }
+            .overlay {
+                RoundedRectangle(cornerRadius: ArcLook.radius, style: .continuous)
+                    .fill(Color.white.opacity(arc && hovered ? 0.045 : 0))
+                    .allowsHitTesting(false)
+            }
+            .animation(arc ? ArcLook.ease : nil, value: hovered)
+            .onAppear { if arc { Bench.arcHover("address") { hovered = $0 } } }
             .background(ViewAnchor(box: line))
             .contentShape(Rectangle())
             .onTapGesture {

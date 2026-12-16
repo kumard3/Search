@@ -101,6 +101,11 @@ final class Bench {
     /// since a row built anew can appear before the one it replaces has
     /// gone: the last to appear answers, until the last one goes.
     static var hoverRows: [Tab.ID: (Bool) -> Void] = [:]
+    static var arcHovers: [String: (Bool) -> Void] = [:]
+    static func arcHover(_ name: String, _ set: @escaping (Bool) -> Void) {
+        guard counting else { return }
+        arcHovers[name] = set
+    }
     /// Page views the bench keeps hold of after their tab let them go, for
     /// "holdpage" (Tests/closed_process.py).
     static var heldPages: [PageView] = []
@@ -7201,6 +7206,10 @@ final class Bench {
             if let on = request["sidebar"] as? Bool { browser.prefs.sidebar = on }
             if let on = request["arclook"] as? Bool { browser.prefs.arcLook = on }
             if let on = request["libraryhover"] as? Bool { browser.prefs.libraryHover = on }
+            if let name = request["archover"] as? String {
+                Bench.arcHovers.values.forEach { $0(false) }
+                Bench.arcHovers[name]?(true)
+            }
             if let row = request["hoverrow"] as? String {
                 let ids = browser.displayedTabs.map(\.id).filter { Bench.hoverRows[$0] != nil }
                 ids.forEach { Bench.hoverRows[$0]?(false) }

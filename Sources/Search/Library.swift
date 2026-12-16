@@ -132,9 +132,10 @@ private struct KeepRow: View {
         .padding(.horizontal, 6)
         .frame(height: 38)
         .background(RoundedRectangle(cornerRadius: ArcLook.radius, style: .continuous)
-            .fill(open && hovering ? ArcLook.hoverRow : .clear))
+            .fill(ArcLook.hoverRow.opacity(open && hovering ? 1 : 0)))
         .contentShape(Rectangle())
         .onHover { hovering = open && $0 }
+        .animation(ArcLook.ease, value: hovering)
         .onTapGesture { if open { NSWorkspace.shared.open(keep.url) } }
     }
 
@@ -158,7 +159,7 @@ struct LibraryDoor: View {
                 .font(.system(size: 12))
                 .foregroundStyle(hovering ? ArcLook.ink : ArcLook.glyph)
                 .frame(width: 25, height: 26)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(hovering ? ArcLook.hoverRow : .clear))
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(ArcLook.hoverRow.opacity(hovering ? 1 : 0)))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -166,6 +167,8 @@ struct LibraryDoor: View {
             hovering = $0
             prefs.libraryHover = $0
         }
+        .onAppear { Bench.arcHover("library") { hovering = $0; prefs.libraryHover = $0 } }
+        .animation(ArcLook.ease, value: hovering)
         .accessibilityLabel("Library")
     }
 }
@@ -217,11 +220,13 @@ private struct RailItem: View {
             .foregroundStyle(on ? ArcLook.ink : ArcLook.hex(0xA09FAB))
             .frame(width: ArcLook.rail - 5, height: 52.5)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(on ? ArcLook.hex(0x3B3849) : hovering ? ArcLook.hex(0x312F41) : .clear))
+                .fill(on ? ArcLook.hex(0x3B3849) : ArcLook.hex(0x312F41).opacity(hovering ? 1 : 0)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .onAppear { Bench.arcHover("rail:\(page.title)") { hovering = $0 } }
+        .animation(ArcLook.ease, value: hovering)
     }
 }
 
@@ -357,10 +362,11 @@ private struct ArchivedRow: View {
         .padding(.horizontal, 11.5)
         .frame(height: 37.5)
         .background(RoundedRectangle(cornerRadius: ArcLook.radius, style: .continuous)
-            .fill(hovering ? ArcLook.hoverRow : .clear)
+            .fill(ArcLook.hoverRow.opacity(hovering ? 1 : 0))
             .padding(.horizontal, ArcLook.inset))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .animation(ArcLook.ease, value: hovering)
         .onTapGesture(perform: go)
     }
 }

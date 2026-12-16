@@ -1685,7 +1685,7 @@ struct NewSpaceButton: View {
                 .frame(minWidth: squeezes ? 20 : 26, idealWidth: 26, maxWidth: browser.prefs.arcLook ? 25 : 26, minHeight: 26, maxHeight: 26)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(hovering ? greys.hover : .clear)
+                        .fill(browser.prefs.arcLook ? ArcLook.hoverRow.opacity(hovering ? 1 : 0) : hovering ? greys.hover : .clear)
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
@@ -1693,7 +1693,8 @@ struct NewSpaceButton: View {
         .help("New Space")
         .accessibilityLabel("New Space")
         .onHover { hovering = $0 }
-        .animation(Motion.quick, value: hovering)
+        .onAppear { if browser.prefs.arcLook { Bench.arcHover("plus") { hovering = $0 } } }
+        .animation(browser.prefs.arcLook ? ArcLook.ease : Motion.quick, value: hovering)
     }
 }
 
@@ -1823,7 +1824,8 @@ private struct SpaceButton: View {
             if dots || arc { SpaceTip.hover(on, space: space, number: index < 9 ? index + 1 : nil, arc: arc, over: anchor.view, beside: vertical) }
         }
         .onDisappear { if hovering { SpaceTip.hover(false, space: space, number: nil, arc: arc, over: nil, beside: vertical) } }
-        .animation(Motion.quick, value: hovering)
+        .onAppear { if arc, index == 1 { Bench.arcHover("space") { hovering = $0 } } }
+        .animation(arc ? ArcLook.ease : Motion.quick, value: hovering)
         .animation(Motion.quick, value: current)
         .animation(Motion.quick, value: dots)
         .animation(Motion.quick, value: carried)

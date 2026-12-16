@@ -1,5 +1,14 @@
 import SwiftUI
 
+private struct ArcLookKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var arcLook: Bool {
+        get { self[ArcLookKey.self] }
+        set { self[ArcLookKey.self] = newValue }
+    }
+}
+
 enum ArcLook {
     static func hex(_ value: UInt32) -> Color {
         Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
@@ -12,6 +21,7 @@ enum ArcLook {
     static let inset: CGFloat = 6
     static let lead: CGFloat = 7
     static let pill: CGFloat = 28
+    static let fill: CGFloat = 24
     static let radius: CGFloat = 10
     static let tileHeight: CGFloat = 36
     static let tileGap: CGFloat = 7
@@ -20,6 +30,7 @@ enum ArcLook {
     static let cardRadius: CGFloat = 8
     static let pitch: CGFloat = 17
     static let libraryExtra: CGFloat = 60
+    static let ease = Animation.easeInOut(duration: 0.15)
     static let rail: CGFloat = 75
 
     static let ground = LinearGradient(stops: [.init(color: hex(0x0E0E1F), location: 0), .init(color: hex(0x100E1F), location: 0.5),
@@ -628,6 +639,7 @@ struct SideBar: View {
         }
         .environment(\.greys, greys)
         .environment(\.colorScheme, prefs.arcLook ? .dark : colourScheme)
+        .environment(\.arcLook, prefs.arcLook)
         .frame(width: width)
         .frame(maxHeight: .infinity)
         .overlay(alignment: .bottomLeading) {
@@ -3386,7 +3398,8 @@ private struct PinSquare: View, Equatable {
         .modifier(SiteCardPanel.Square(id: tab.id, on: !inMap && browser.tabs.contains { $0 === tab }))
         // The glance says its name, and more.
         .help(prefs.pinPreviews ? "" : tab.label)
-        .animation(nil, value: hovering)
+        .animation(prefs.arcLook ? ArcLook.ease : nil, value: hovering)
+        .onAppear { if prefs.arcLook { Bench.arcHover("tile") { hovering = $0 } } }
         .transition(.scale(scale: 0.8).combined(with: .opacity))
     }
 }
@@ -3775,7 +3788,7 @@ private struct SideRow: View, Equatable {
         .animation(Motion.quick, value: tab.blockedPopups.isEmpty)
         .animation(Motion.quick, value: tab.translation == nil)
         .animation(Motion.quick, value: peeking)
-        .background { ground.padding(.vertical, prefs.arcLook ? (ArcLook.row - ArcLook.pill) / 2 : 0).animation(Motion.quick, value: live) }
+        .background { ground.padding(.vertical, prefs.arcLook ? (ArcLook.row - ArcLook.fill) / 2 : 0).animation(Motion.quick, value: live) }
         .overlay {
             if selected {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -3810,7 +3823,7 @@ private struct SideRow: View, Equatable {
         .contextMenu { if interactive { TabMenu(browser: browser, tab: tab, close: close) } }
         .modifier(SplitDropMarks(browser: browser, tab: tab, on: interactive && prefs.splitView,
                                  hint: tab.pin == nil && prefs.dropsOntoTabs))
-        .animation(nil, value: hovering)
+        .animation(prefs.arcLook ? ArcLook.ease : nil, value: hovering)
         .animation(Motion.glide, value: editing)
         .animation(Motion.quick, value: dim)
         .onChange(of: refusals) { _, _ in
@@ -3854,9 +3867,13 @@ private struct SideRow: View, Equatable {
         } else if selected {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(greys.wash)
+        } else if prefs.arcLook {
+            RoundedRectangle(cornerRadius: ArcLook.radius, style: .continuous)
+                .fill(ArcLook.hoverRow)
+                .opacity(hovering ? 1 : 0)
         } else if hovering {
-            RoundedRectangle(cornerRadius: prefs.arcLook ? ArcLook.radius : 9, style: .continuous)
-                .fill(prefs.arcLook ? ArcLook.hoverRow : greys.hover)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(greys.hover)
         }
     }
 
@@ -3905,13 +3922,14 @@ struct Quiet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(hovering ? (arc ? ArcLook.hoverRow : greys.hover) : .clear)
+                    .fill(arc ? ArcLook.hoverRow.opacity(hovering ? 1 : 0) : hovering ? greys.hover : .clear)
             )
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .animation(Motion.quick, value: hovering)
+        .onAppear { if arc { Bench.arcHover("newtab") { hovering = $0 } } }
+        .animation(arc ? ArcLook.ease : Motion.quick, value: hovering)
     }
 }
 
@@ -4030,8 +4048,9 @@ struct SpaceHeading: View {
             }
         }
         .padding(.horizontal, arc ? ArcLook.lead : 10)
-        .animation(Motion.quick, value: hovering)
+        .animation(arc ? ArcLook.ease : Motion.quick, value: hovering)
         .onHover { hovering = $0 }
+        .onAppear { if arc { Bench.arcHover("heading") { hovering = $0 } } }
         .frame(height: arc ? ArcLook.row : SpaceHeading.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(space.name)
@@ -4066,6 +4085,7 @@ struct Speaker: View {
 /// A small square holding one symbol. Lit when what it opens is open.
 struct Door: View {
     @Environment(\.greys) private var greys
+    @Environment(\.arcLook) private var arc
     let icon: String
     var on = false
     var help = ""
@@ -4106,12 +4126,12 @@ struct Door: View {
                 // through, so it stands off whatever it lies on. An opaque
                 // mid grey vanished on glass with Transparency up, where the
                 // ground is whatever is behind the window.
-                .foregroundStyle(on ? Palette.ink : (hovering ? Palette.ink.opacity(0.7) : greys.muted))
+                .foregroundStyle(arc ? (on || hovering ? ArcLook.ink : ArcLook.glyph) : on ? Palette.ink : (hovering ? Palette.ink.opacity(0.7) : greys.muted))
                 .offset(x: nudge)
                 .frame(width: 26, height: 26)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(on ? greys.wash : (hovering ? greys.hover : .clear))
+                        .fill(arc ? (on ? ArcLook.live : ArcLook.hoverRow.opacity(hovering ? 1 : 0)) : on ? greys.wash : (hovering ? greys.hover : .clear))
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
@@ -4135,8 +4155,9 @@ struct Door: View {
         // plain click.
         .overlay { if held != nil || alternate != nil { RightClick(menu: held, alternate: alternate) } }
         .onHover { hovering = $0 }
+        .onAppear { if arc { Bench.arcHover("door:\(icon)") { hovering = $0 } } }
         .shortcutHelp(help, shortcut)
-        .animation(Motion.quick, value: hovering)
+        .animation(arc ? ArcLook.ease : Motion.quick, value: hovering)
         .animation(Motion.quick, value: on)
     }
 }
