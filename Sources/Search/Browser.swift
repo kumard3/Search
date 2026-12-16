@@ -3999,7 +3999,7 @@ final class Browser: NSObject, ObservableObject {
     /// filling the screen is the window's to add (see ContentView.cards).
     /// Settings › Appearance › Window › Keep the card in full screen, off
     /// unless turned on, keeps it there too, as Arc and Zen do (#1152).
-    var asCards: Bool { prefs.sidebar && prefs.cards && (!fullScreen || prefs.cardsInFullScreen) }
+    var asCards: Bool { prefs.sidebar && (prefs.cards || prefs.arcLook) && (!fullScreen || prefs.cardsInFullScreen) }
     /// The extension a popup window was opened for (windows.create with
     /// type "popup"), or nil for a browser window. Such a window is small,
     /// the page under a thin line with its site; it is never saved, never

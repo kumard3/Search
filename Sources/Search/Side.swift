@@ -5,16 +5,20 @@ enum ArcLook {
         Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }
 
-    static let row: CGFloat = 33.7
+    static let row: CGFloat = 31
     static let title: CGFloat = 13
-    static let mark: CGFloat = 16
-    static let inset: CGFloat = 5
-    static let lead: CGFloat = 8
-    static let pill: CGFloat = 31
-    static let radius: CGFloat = 10.5
-    static let tileHeight: CGFloat = 40
-    static let tileGap: CGFloat = 7.5
-    static let pitch: CGFloat = 16
+    static let mark: CGFloat = 14
+    static let spacing: CGFloat = 6
+    static let inset: CGFloat = 6
+    static let lead: CGFloat = 7
+    static let pill: CGFloat = 28
+    static let radius: CGFloat = 10
+    static let tileHeight: CGFloat = 36
+    static let tileGap: CGFloat = 7
+    static let rowGap: CGFloat = 6.5
+    static let card: CGFloat = 8
+    static let cardRadius: CGFloat = 8
+    static let pitch: CGFloat = 17
 
     static let ground = LinearGradient(stops: [.init(color: hex(0x0E0E1F), location: 0), .init(color: hex(0x100E1F), location: 0.5),
                                                .init(color: hex(0x140D1F), location: 1)], startPoint: .top, endPoint: .bottom)
@@ -40,7 +44,7 @@ enum ArcLook {
         let columns = columns(count)
         let width = max(20, (room - CGFloat(columns - 1) * tileGap) / CGFloat(columns))
         return (0..<count).map { index in
-            CGRect(x: CGFloat(index % columns) * (width + tileGap), y: CGFloat(index / columns) * (tileHeight + tileGap),
+            CGRect(x: CGFloat(index % columns) * (width + tileGap), y: CGFloat(index / columns) * (tileHeight + rowGap),
                    width: width, height: tileHeight)
         }
     }
@@ -439,7 +443,7 @@ struct SideBar: View {
                         // or down to its own row under the lights: it fades
                         // between the two as the rows move.
                         if prefs.arcLook { Spacer(minLength: 0) }
-                        if !prefs.toolbar, !helmBelow { Helm(browser: browser, spread: spreadUp).padding(.trailing, prefs.arcLook ? ArcLook.lead : 0).transition(.opacity) }
+                        if !prefs.toolbar, !helmBelow { Helm(browser: browser, spread: spreadUp).padding(.trailing, prefs.arcLook ? -2 : 0).transition(.opacity) }
                         if !spreadUp, !prefs.arcLook { Spacer(minLength: 0) }
                     }
                     .frame(height: Metrics.strip)
@@ -488,7 +492,7 @@ struct SideBar: View {
                         AddressLine(browser: browser, height: prefs.arcLook ? ArcLook.pill : prefs.sideRow, towardsWindow: false,
                                     trailing: atAddress ? AnyView(ExtensionsAtAddress(browser: browser, width: width - 20,
                                                                                      beside: true, shown: inColumn || onEdge || browser.folded)) : nil)
-                            .padding(.bottom, prefs.arcLook ? ArcLook.tileGap : 6)
+                            .padding(.bottom, 6)
                             // Its suggestions hang over the rows below.
                             .zIndex(1)
                         if atAddress {
@@ -950,7 +954,7 @@ struct SideBar: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if !browser.squarePins.isEmpty || ghostSquare != nil {
                         pinned
-                            .padding(.bottom, prefs.arcLook ? 16 : 10)
+                            .padding(.bottom, prefs.arcLook ? 4.5 : 10)
                             // A square carried down over the rows passes
                             // over them, not under.
                             .zIndex(carriedPin ? 1 : 0)
@@ -1311,7 +1315,7 @@ struct SideBar: View {
                 tints.append(PreviewTint(id: drawn.group.id, colour: colour, top: top, bottom: out[last].bottom))
             }
         }
-        if keeps { add("keep", .keep, KeepLine.height) }
+        if keeps { add("keep", .keep, KeepLine.height(prefs.arcLook)) }
         if newTabOnTop { add("new-tab", .newTabOnTop, rowHeight) }
         for tab in rest { add(tab.id, .tab(tab), lines(tab) * rowHeight, front: tab.id == front) }
         // The row that makes another, with its gap above it (newTab).
@@ -1377,7 +1381,7 @@ struct SideBar: View {
     /// frame late, and for one frame the whole column would drag the window.
     private var rowsEnd: CGFloat {
         let pins = browser.squarePins.count
-        let pinBlock = pins == 0 ? 0 : (pinCells(pins).map(\.maxY).max() ?? 0) + (prefs.arcLook ? 16 : 10)
+        let pinBlock = pins == 0 ? 0 : (pinCells(pins).map(\.maxY).max() ?? 0) + (prefs.arcLook ? 4.5 : 10)
         return top + (prefs.extensionsAtAddressShown ? extensionRows : 0) + pinBlock + marksHeight + rowsHeight
     }
 
@@ -1408,7 +1412,7 @@ struct SideBar: View {
         let listed = browser.listedPins.count
         let ungrouped = browser.looseRow.count
         let listBlock = listedHeight(shownListedPins.count)
-            + (showsLine(kept: keptCount, listed: listed, loose: ungrouped) ? KeepLine.height + SideBar.gap : 0)
+            + (showsLine(kept: keptCount, listed: listed, loose: ungrouped) ? KeepLine.height(prefs.arcLook) + SideBar.gap : 0)
         let grouped = prefs.usesTabGroups ? browser.tabGroups.map { browser.visibleTabs(in: $0) } : []
         let rows = prefs.usesTabGroups
             ? displayed.filter { $0.pin == nil && browser.group(of: $0) == nil } + grouped.flatMap { $0 }
@@ -2012,7 +2016,7 @@ struct SideBar: View {
         // Under the groups: Clear keeps them, as it keeps the pins, so
         // everything above the line is what stays.
         if showsLine(kept: keptCount, listed: browser.listedPins.count, loose: loose.filter { !$0.isBlank }.count) {
-            add("keep", .keep, KeepLine.height)
+            add("keep", .keep, KeepLine.height(prefs.arcLook))
         }
         // Above the loose tabs, where a new one goes with New tab position
         // on Top (Browser.placeForNew): under the groups and the line.
@@ -2639,8 +2643,8 @@ struct SideBar: View {
     /// The row that makes another: under the last tab, or above the loose
     /// tabs with New tab position on Top, where the tab it makes goes
     /// (#2080). Hidden, it is in neither place.
-    private var newTabOnTop: Bool { !prefs.hidesNewTabRow && prefs.newTabPlace == .top }
-    private var newTabAtFoot: Bool { !prefs.hidesNewTabRow && prefs.newTabPlace != .top }
+    private var newTabOnTop: Bool { !prefs.hidesNewTabRow && (prefs.newTabPlace == .top || prefs.arcLook) }
+    private var newTabAtFoot: Bool { !prefs.hidesNewTabRow && prefs.newTabPlace != .top && !prefs.arcLook }
 
     /// Under the last tab, with its gap above it.
     private var newTab: some View {
@@ -2752,17 +2756,7 @@ private struct SideFoot: View {
             }
         } else if prefs.arcLook {
             HStack(spacing: 0) {
-                Button { browser.archiving = true } label: {
-                    Image(systemName: "archivebox")
-                        .font(.system(size: 12, weight: .light))
-                        .foregroundStyle(ArcLook.glyph)
-                        .frame(width: 28, height: 26)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Archived Tabs")
                 FetchDoor(browser: browser, gauge: gauge, arrowEdge: prefs.sidePosition == .right ? .leading : .trailing, live: live)
-                Spacer(minLength: 0)
                 SpaceButtons(browser: browser, squeezes: true, plus: false)
                 Spacer(minLength: 0)
                 NewSpaceButton(browser: browser, squeezes: true)
@@ -3287,6 +3281,11 @@ private struct PinSquare: View, Equatable {
                             }
                         }
                         .overlay { if !glass { LiveContrastEdge(radius: scale * corner) } }
+                        .overlay {
+                            if prefs.arcLook {
+                                RoundedRectangle(cornerRadius: scale * corner, style: .continuous).strokeBorder(Color.white.opacity(0.2), lineWidth: 1.5)
+                            }
+                        }
                         .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: glass ? tab.id : nil))
                 } else {
                     RoundedRectangle(cornerRadius: scale * corner, style: .continuous)
@@ -3590,7 +3589,7 @@ private struct SideRow: View, Equatable {
     private var line: some View {
         let _ = Bench.count("row")
         return HStack(spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(spacing: prefs.arcLook ? ArcLook.spacing : 8) {
                 if editing {
                     TabAddressField(browser: browser)
                         .frame(height: 16)
@@ -3868,10 +3867,10 @@ struct Quiet: View {
 
     var body: some View {
         Button(action: act) {
-            HStack(spacing: 8) {
+            HStack(spacing: arc ? ArcLook.spacing : 8) {
                 if centred { Spacer(minLength: 0) }
                 Image(systemName: icon)
-                    .font(.system(size: arc ? 13 : 10, weight: arc ? .regular : .medium))
+                    .font(.system(size: arc ? 12 : 10, weight: arc ? .regular : .medium))
                     .frame(width: arc ? ArcLook.mark : 15)
                 if !title.isEmpty {
                     Text(title)
@@ -3899,7 +3898,7 @@ struct Quiet: View {
 /// draws it over its Today tabs, with Clear at its end under the pointer:
 /// the tabs below it closed, everything above it left as it was.
 struct KeepLine: View {
-    static let height: CGFloat = 18
+    static func height(_ arc: Bool) -> CGFloat { arc ? 13 : 18 }
     /// How many are drawn in the column, for the bench (`columnscroll`):
     /// not the map's (inSpaceMap). Test runs only.
     @MainActor static var drawn = 0
@@ -3916,7 +3915,7 @@ struct KeepLine: View {
             Rectangle()
                 .fill(arc ? ArcLook.line : Palette.hairline)
                 .frame(height: 1)
-            if clears && (hovering || arc) {
+            if clears && hovering {
                 Button(action: act) {
                     HStack(spacing: 3) {
                         Image(systemName: "arrow.down")
@@ -3932,8 +3931,9 @@ struct KeepLine: View {
                 .transition(.opacity)
             }
         }
-        .padding(.horizontal, arc ? ArcLook.lead : 10)
-        .frame(height: KeepLine.height)
+        .padding(.leading, arc ? 7 : 10)
+        .padding(.trailing, arc ? 7 : 10)
+        .frame(height: KeepLine.height(arc))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onAppear { if Store.testing, !inMap { KeepLine.drawn += 1 } }
@@ -3969,7 +3969,7 @@ struct SpaceHeading: View {
     @State private var hovering = false
 
     private var line: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: arc ? ArcLook.spacing : 8) {
             if folds && !arc {
                 Image(systemName: "chevron.right")
                     .font(.system(size: size - 3, weight: .semibold))
@@ -3977,10 +3977,18 @@ struct SpaceHeading: View {
                     .rotationEffect(.degrees(folded ? 0 : 90))
                     .frame(width: 10)
             }
-            SpaceIcon(mark: space.mark)
-                .font(.system(size: arc ? 14 : size - 1, weight: .medium))
-                .foregroundStyle(space.tint ?? Palette.muted)
-                .frame(width: arc ? ArcLook.mark : 16)
+            if arc && (space.emoji == nil || folds && hovering) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(ArcLook.muted)
+                    .rotationEffect(.degrees(folded || !folds ? 0 : 90))
+                    .frame(width: ArcLook.mark)
+            } else {
+                SpaceIcon(mark: space.mark)
+                    .font(.system(size: arc ? 12 : size - 1, weight: .medium))
+                    .foregroundStyle(space.tint ?? Palette.muted)
+                    .frame(width: arc ? ArcLook.mark : 16)
+            }
             Text(space.name)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(arc ? ArcLook.muted : Palette.muted)
@@ -3989,15 +3997,6 @@ struct SpaceHeading: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, arc ? ArcLook.lead : 10)
-        .overlay(alignment: .leading) {
-            if arc && folds && hovering {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(ArcLook.muted)
-                    .rotationEffect(.degrees(folded ? 0 : 90))
-                    .frame(width: ArcLook.lead)
-            }
-        }
         .onHover { hovering = $0 }
         .frame(height: arc ? ArcLook.row : SpaceHeading.height)
         .accessibilityElement(children: .ignore)

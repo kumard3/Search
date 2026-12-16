@@ -170,12 +170,12 @@ struct AddressLine: View {
         private var editing: Bool { browser.editingInline && (!pane || browser.activeID == tab.id) }
 
         var body: some View {
-            HStack(spacing: arc ? 9 : 6) {
+            HStack(spacing: arc ? 7 : 6) {
                 if arc && (address.isEmpty || editing) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(ArcLook.glyph)
-                        .frame(width: 10)
+                        .frame(width: 9)
                 }
                 if editing {
                     AddressField(browser: browser, size: arc ? ArcLook.title : 12)
@@ -214,8 +214,8 @@ struct AddressLine: View {
                 }
             }
             .font(.system(size: 12))
-            .padding(.leading, arc ? 11 : 10)
-            .padding(.trailing, arc ? (editing || !tab.isWeb ? 11 : 2) : editing || !tab.isWeb ? 10 : 4)
+            .padding(.leading, arc ? 9 : 10)
+            .padding(.trailing, arc ? (editing || !tab.isWeb ? 9 : 3) : editing || !tab.isWeb ? 10 : 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: height)
             // With Show only the site, Arc's bare line: the site on the
@@ -285,12 +285,12 @@ struct AddressLine: View {
         private func button(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
                 Image(systemName: symbol)
-                    .font(.system(size: arc ? 12 : 11, weight: .medium))
+                    .font(.system(size: arc ? 10 : 11, weight: .medium))
                     .foregroundStyle(arc ? ArcLook.glyph : greys.muted)
-                    .frame(width: arc ? 18 : 22, height: arc ? 18 : 22)
+                    .frame(width: arc ? 14 : 22, height: arc ? 14 : 22)
                     .overlay {
                         if arc && symbol != "link" {
-                            RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(ArcLook.glyph, lineWidth: 1.3)
+                            RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(ArcLook.glyph, lineWidth: 1)
                         }
                     }
                     .padding(arc ? 2 : 0)

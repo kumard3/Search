@@ -812,10 +812,10 @@ struct ContentView: View {
                 // On the card's own edges: not past the band an auto-hidden
                 // column's edge keeps free (`side`), which the rows leave.
                 CardHead(scale: displayScale)
-                    .frame(height: chrome.height - Metrics.cardGap)
+                    .frame(height: chrome.height - topGap)
                     .padding(.leading, sideOnRight ? farGap : chrome.width)
                     .padding(.trailing, sideOnRight ? chrome.width : farGap)
-                    .padding(.top, Metrics.cardGap)
+                    .padding(.top, topGap)
                     .transition(.opacity)
             }
             if toolbarShown {
@@ -823,7 +823,7 @@ struct ContentView: View {
                         air: rowsInCard ? 8 : cards && !edgeToEdge ? 0 : 10)
                     .padding(.leading, sideOnRight ? farGap : side - hiddenEdge)
                     .padding(.trailing, sideOnRight ? side - hiddenEdge : farGap)
-                    .padding(.top, rowsInCard ? Metrics.cardGap : 0)
+                    .padding(.top, rowsInCard ? topGap : 0)
                     .transition(.opacity)
                     // Over the bookmarks bar under it: the address's
                     // suggestions hang across the bar, and its folders drew
@@ -838,7 +838,7 @@ struct ContentView: View {
                 BookmarksBar(browser: browser, bookmarks: browser.bookmarks, ground: rowGround)
                     .padding(.leading, sideOnRight ? farGap : side)
                     .padding(.trailing, sideOnRight ? side : farGap)
-                    .padding(.top, (rowsInCard ? Metrics.cardGap : band) + toolbarHeight)
+                    .padding(.top, (rowsInCard ? topGap : band) + toolbarHeight)
                     .transition(.opacity)
             }
         }
@@ -952,7 +952,7 @@ struct ContentView: View {
         let top = toolbarHeight + (barShown ? BookmarksBar.height : 0)
         if cards {
             // Folded away, edge to edge (see `edgeToEdge`).
-            let gap = edgeToEdge ? 0 : Metrics.cardGap
+            let gap = edgeToEdge ? 0 : topGap
             return CGSize(width: sidebar ? columnRoom : gap,
                           height: rowsInCard ? gap + top : top > 0 ? top : gap)
         }
@@ -972,14 +972,16 @@ struct ContentView: View {
     private var edgeToEdge: Bool { cards && browser.folded && !browser.prefs.sideHides }
 
     /// The card's corners: square edge to edge.
-    private var cardCorner: CGFloat { cards && !edgeToEdge ? Metrics.cardRadius : 0 }
+    private var topGap: CGFloat { browser.prefs.arcLook ? ArcLook.card : Metrics.cardGap }
+
+    private var cardCorner: CGFloat { cards && !edgeToEdge ? (browser.prefs.arcLook ? ArcLook.cardRadius : Metrics.cardRadius) : 0 }
 
     /// Where the card lies in the window, animated with the column: what
     /// the column and the strip take, and the gaps beyond.
     private var cardInsets: EdgeInsets {
         let far = farGap + panelRoom
         // The rows above the page inside the card: the card starts above them.
-        return EdgeInsets(top: rowsInCard ? Metrics.cardGap : chrome.height, leading: sideOnRight ? far : chrome.width,
+        return EdgeInsets(top: rowsInCard ? topGap : chrome.height, leading: sideOnRight ? far : chrome.width,
                           bottom: farGap, trailing: sideOnRight ? chrome.width : far)
     }
 
@@ -1006,7 +1008,7 @@ struct ContentView: View {
     }
 
     /// The card's gap on the side away from the column, and along the bottom.
-    private var farGap: CGFloat { cards && !edgeToEdge ? Metrics.cardGap : 0 }
+    private var farGap: CGFloat { cards && !edgeToEdge ? topGap : 0 }
 
     /// The side panel is up: an extension's page in it, the tab in front one
     /// that extension may see, and no page filling the screen.

@@ -1682,7 +1682,7 @@ struct NewSpaceButton: View {
                 .font(.system(size: 11, weight: browser.prefs.arcLook ? .light : .medium))
                 .foregroundStyle(browser.prefs.arcLook ? ArcLook.glyph : hovering ? Palette.ink.opacity(0.7) : greys.muted)
                 .opacity(hovering || browser.prefs.arcLook ? 1 : 0.75)
-                .frame(minWidth: squeezes ? 20 : 26, idealWidth: 26, maxWidth: browser.prefs.arcLook ? 28 : 26, minHeight: 26, maxHeight: 26)
+                .frame(minWidth: squeezes ? 20 : 26, idealWidth: 26, maxWidth: browser.prefs.arcLook ? 25 : 26, minHeight: 26, maxHeight: 26)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(hovering ? greys.hover : .clear)
@@ -1741,13 +1741,13 @@ private struct SpaceButton: View {
         Group {
             if let emoji = space.emoji {
                 Text(emoji)
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .saturation(current || hovering ? 1 : 0)
                     .opacity(current ? 1 : hovering ? 0.8 : 0.4)
             } else {
                 Circle()
                     .fill(current ? ArcLook.glyph : ArcLook.dot)
-                    .frame(width: 5, height: 5)
+                    .frame(width: 5.5, height: 5.5)
             }
         }
         .frame(minWidth: 6, idealWidth: ArcLook.pitch, maxWidth: ArcLook.pitch, minHeight: 26, maxHeight: 26)
