@@ -14,7 +14,7 @@ enum ArcLook {
     static let radius: CGFloat = 10.5
     static let tileHeight: CGFloat = 40
     static let tileGap: CGFloat = 7.5
-    static let pitch: CGFloat = 19
+    static let pitch: CGFloat = 16
 
     static let ground = LinearGradient(stops: [.init(color: hex(0x0E0E1F), location: 0), .init(color: hex(0x100E1F), location: 0.5),
                                                .init(color: hex(0x140D1F), location: 1)], startPoint: .top, endPoint: .bottom)
@@ -2754,7 +2754,7 @@ private struct SideFoot: View {
             HStack(spacing: 0) {
                 Button { browser.archiving = true } label: {
                     Image(systemName: "archivebox")
-                        .font(.system(size: 14))
+                        .font(.system(size: 12, weight: .light))
                         .foregroundStyle(ArcLook.glyph)
                         .frame(width: 28, height: 26)
                         .contentShape(Rectangle())
