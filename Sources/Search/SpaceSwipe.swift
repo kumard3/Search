@@ -1291,7 +1291,7 @@ struct SwipeCard: View {
                 Spacer(minLength: 0)
             }
             .frame(maxHeight: .infinity)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, browser.prefs.arcLook ? ArcLook.inset : 10)
             .frame(width: width, alignment: .topLeading)
             .modifier(SwipeShift(offset: browser.spaceSwipeOffset, by: width, across: true))
         }

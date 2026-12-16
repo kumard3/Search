@@ -194,7 +194,10 @@ struct SideBar: View {
     private var titled: Bool { prefs.iconsOpened }
     /// The room the squares and the bookmarks keep their places in while the
     /// titles are open: the icons' own, so nothing moves down the column.
-    private var laidRoom: CGFloat { (titled ? Metrics.iconColumn : width) - (prefs.arcLook ? 2 * ArcLook.inset : 20) }
+    private var edge: CGFloat { prefs.arcLook ? ArcLook.inset : 10 }
+    private var gutter: CGFloat { 2 * edge }
+    @MainActor static func gutter(_ prefs: Preferences) -> CGFloat { prefs.arcLook ? 2 * ArcLook.inset : 20 }
+    private var laidRoom: CGFloat { (titled ? Metrics.iconColumn : width) - gutter }
     /// The strip the column narrows to (Preferences.narrowStrip): icons
     /// only without back, forward and reload unless Settings asks for them
     /// (stripHelm), and its edge still there to pull it back out.
@@ -317,7 +320,7 @@ struct SideBar: View {
     /// to move.
     @MainActor static func helmBelow(_ width: CGFloat, lightsAway: Bool, prefs: Preferences) -> Bool {
         let doors = Metrics.helmDoors(prefs)
-        return !lightsAway && doors > 0 && width - 20 - doors < lightsBeside
+        return !lightsAway && doors > 0 && width - gutter(prefs) - doors < lightsBeside
     }
     /// Whether back, forward and reload space out across the lights' row
     /// when Settings asks (#2335), as they do across their own row under the
@@ -340,7 +343,7 @@ struct SideBar: View {
 
     /// `prefs`: back, forward and reload as Settings leaves them (idea 815).
     @MainActor static func beyondHelm(_ width: CGFloat, lightsAway: Bool, fold: Bool = false, prefs: Preferences) -> CGFloat {
-        width - 20 - lights(width, lightsAway: lightsAway, fold: fold, prefs: prefs) - foldDoor(fold)
+        width - gutter(prefs) - lights(width, lightsAway: lightsAway, fold: fold, prefs: prefs) - foldDoor(fold)
             - (helmBelow(width, lightsAway: lightsAway, prefs: prefs) ? 0 : Metrics.helm(prefs))
     }
     /// The room left of the fold door, or of back, forward and reload, for
@@ -349,14 +352,14 @@ struct SideBar: View {
     /// column's end once narrowed, and the column, centred, slid its rows
     /// off the left and the door under the zoom button (idea 1010).
     @MainActor static func lights(_ width: CGFloat, lightsAway: Bool, fold: Bool, prefs: Preferences) -> CGFloat {
-        lightsAway ? 0 : max(0, min(Metrics.sideLights, width - 20 - rowHelmDoors(width, lightsAway: lightsAway, prefs: prefs) - foldDoor(fold)))
+        lightsAway ? 0 : max(0, min(Metrics.sideLights, width - gutter(prefs) - rowHelmDoors(width, lightsAway: lightsAway, prefs: prefs) - foldDoor(fold)))
     }
     /// The fold door, when asked for, only where it fits clear of the zoom
     /// button (Metrics.sideLightsLeast): narrower, it goes, as Safari's does,
     /// and ⌘S and the column's menu still fold the column.
     @MainActor static func folds(_ prefs: Preferences, width: CGFloat, lightsAway: Bool) -> Bool {
         guard prefs.foldButton || prefs.arcLook else { return false }
-        let room = width - 20 - rowHelmDoors(width, lightsAway: lightsAway, prefs: prefs) - foldDoor(true)
+        let room = width - gutter(prefs) - rowHelmDoors(width, lightsAway: lightsAway, prefs: prefs) - foldDoor(true)
         // In full screen the lights are gone: the fold door and the three
         // doors share the row alone, and at the least width the three fill
         // it, so the fold door gives way there as it does beside the lights.
@@ -491,13 +494,13 @@ struct SideBar: View {
                     if (prefs.addressLine || prefs.arcLook) && !prefs.toolbar {
                         let atAddress = prefs.extensionsAtAddressShown
                         AddressLine(browser: browser, height: prefs.arcLook ? ArcLook.pill : prefs.sideRow, towardsWindow: false,
-                                    trailing: atAddress ? AnyView(ExtensionsAtAddress(browser: browser, width: width - 20,
+                                    trailing: atAddress ? AnyView(ExtensionsAtAddress(browser: browser, width: width - gutter,
                                                                                      beside: true, shown: inColumn || onEdge || browser.folded)) : nil)
                             .padding(.bottom, 6)
                             // Its suggestions hang over the rows below.
                             .zIndex(1)
                         if atAddress {
-                            ExtensionsAtAddress(browser: browser, width: width - 20, beside: false)
+                            ExtensionsAtAddress(browser: browser, width: width - gutter, beside: false)
                                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { extensionRows = $0 }
                         }
                     }
@@ -511,7 +514,7 @@ struct SideBar: View {
 
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, prefs.arcLook ? ArcLook.inset : 10)
+            .padding(.horizontal, edge)
             // Back, forward and reload going down under the lights or back
             // up beside them as the edge passes 176, and the rows moving down
             // with them: on the column's own glide, so a drag across the
@@ -535,14 +538,14 @@ struct SideBar: View {
                 // in the column rather than over the page (AgentBanner).
                 if agentHere, !icons {
                     AgentStatus(browser: browser, style: .row, spacing: SideBar.playerGap)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, edge)
                         .padding(.bottom, SideBar.playerGap)
                         .transition(.opacity)
                 }
                 // One row for each tab playing out of sight, the newest on top.
                 ForEach(browser.players, id: \.id) { tab in
                     PlayerRow(browser: browser, prefs: prefs, tab: tab)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, edge)
                         .padding(.bottom, SideBar.playerGap)
                         .transition(.opacity)
                 }
@@ -560,7 +563,7 @@ struct SideBar: View {
                             UpdateNoticeRow(prefs: prefs)
                         }
                     }
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, edge)
                     .padding(.bottom, SideBar.playerGap)
                     .transition(.opacity)
                 }
@@ -828,7 +831,7 @@ struct SideBar: View {
         // the edge it comes in from (#1757).
         .overlay { CardRing(pull: browser.cardPull) }
             // The pages are the column's whole width, each with its own margin.
-            .padding(.horizontal, -10)
+            .padding(.horizontal, -edge)
             // The room there is, and never more: another space's rows, drawn
             // whole while they pass, run on past the foot rather than making the
             // column taller than the window. With no minimum, a long space coming
@@ -875,7 +878,7 @@ struct SideBar: View {
                     if let page = browser.beyondPage(step) {
                         let slot = step < 0 ? -1 - at : browser.spaces.count - at
                         preview(page.row, space: page.space.id, pill: before, marks: Profiles.bookmarks(page.profile))
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, edge)
                             .frame(width: width, alignment: .topLeading)
                             .environment(\.inSpaceMap, true)
                             .modifier(SwipeShift(offset: offset, by: CGFloat(slot) * width, across: true, park: width))
@@ -926,7 +929,7 @@ struct SideBar: View {
         let scrolled = here ? browser.mapScroll(fits: fits) : nil
         if here { browser.mapDrew = (fits, scrolled) }
         return preview(row, space: space, pill: before, scrolled: scrolled, held: held)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, edge)
             .frame(width: width, alignment: .topLeading)
             .environment(\.inSpaceMap, true)
     }
@@ -969,7 +972,7 @@ struct SideBar: View {
                     // every space, so it stays put while the rows under it
                     // scroll, and while a swipe brings another space in.
                     if showsMarks {
-                        SideBookmarks(browser: browser, prefs: prefs, bookmarks: browser.bookmarks, compact: icons, names: titled, room: width - 20,
+                        SideBookmarks(browser: browser, prefs: prefs, bookmarks: browser.bookmarks, compact: icons, names: titled, room: width - gutter,
                                       lined: marksLined)
                     }
                     // A row too long for the window scrolls between the pins
@@ -1114,7 +1117,7 @@ struct SideBar: View {
                         space: browser.spaces[index].id, pill: pill)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, edge)
         .frame(width: width, alignment: .topLeading)
     }
 
@@ -1198,7 +1201,7 @@ struct SideBar: View {
                 spaceHeading(named)
             }
             if showsMarks {
-                SideBookmarks(browser: browser, prefs: prefs, bookmarks: marks, compact: icons, names: titled, room: width - 20,
+                SideBookmarks(browser: browser, prefs: prefs, bookmarks: marks, compact: icons, names: titled, room: width - gutter,
                               lined: !keeps || !pinLines.isEmpty || !grid.isEmpty || !groups.isEmpty)
                     .allowsHitTesting(false)
             }
@@ -1391,7 +1394,7 @@ struct SideBar: View {
     private var marksHeight: CGFloat {
         guard showsMarks else { return 0 }
         let lines = SideBookmarks.lines(browser.bookmarks.roots, tiles: SideBookmarks.tiles(prefs, compact: icons),
-                                        room: width - 20, row: rowHeight,
+                                        room: width - gutter, row: rowHeight,
                                         open: SideBookmarks.open(browser.bookmarks, compact: icons))
         return SideBookmarks.height(lines.count, row: rowHeight, lined: marksLined)
     }
@@ -1724,7 +1727,7 @@ struct SideBar: View {
                                        pills: prefs.openedIconPills)
                             .frame(width: max(0, prefs.openedIconPills
                                               ? width - 30 - spots[index].minX
-                                              : width - 20 - spots[index].maxX - 18), alignment: .leading)
+                                              : width - gutter - spots[index].maxX - 18), alignment: .leading)
                             .offset(x: prefs.openedIconPills ? spots[index].minX : spots[index].maxX + 8, y: spots[index].minY)
                     }
                 }
@@ -1853,7 +1856,7 @@ struct SideBar: View {
     /// A folder carried by its heading: the place it would go. It stays
     /// among the pinned rows, so no other block takes it.
     private func folderMoveCross(_ folder: PinFolder, _ point: CGPoint) -> Bool {
-        guard point.x >= 0 && point.x <= width - 20 else { folderMove = nil; return true }
+        guard point.x >= 0 && point.x <= width - gutter else { folderMove = nil; return true }
         let measured = measuredPinLines()
         let place = PinTree.folderPlace(y: point.y, lines: measured.lines, folders: browser.pinFolders,
                                         pinFolder: measured.folders, carrying: folder.id)
@@ -1876,7 +1879,7 @@ struct SideBar: View {
     /// A pinned row carried among the folders: over another block, that
     /// block's; here, the place it would go.
     private func folderCross(_ tab: Tab, _ point: CGPoint) -> Bool {
-        guard point.x >= 0 && point.x <= width - 20 else {
+        guard point.x >= 0 && point.x <= width - gutter else {
             _ = land(tab, nil)
             showFolderDrop(nil)
             return true
@@ -2481,7 +2484,7 @@ struct SideBar: View {
         let gridShown = !squares.isEmpty || ghostSquare != nil
         let rowsOn = prefs.showsPinRows
         let listedShown = rowsOn && (!browser.listedPins.isEmpty || isListedGhost || browser.showsPinFolderRows)
-        let zone = PinDrop.zone(point, width: width - 20,
+        let zone = PinDrop.zone(point, width: width - gutter,
                                 gridBottom: gridShown ? frames.grid?.maxY : nil,
                                 listed: listedShown ? frames.listed : nil)
         switch zone {
@@ -2758,6 +2761,7 @@ private struct SideFoot: View {
         } else if prefs.arcLook {
             HStack(spacing: 0) {
                 FetchDoor(browser: browser, gauge: gauge, arrowEdge: prefs.sidePosition == .right ? .leading : .trailing, live: live)
+                Spacer(minLength: 0)
                 SpaceButtons(browser: browser, squeezes: true, plus: false)
                 Spacer(minLength: 0)
                 NewSpaceButton(browser: browser, squeezes: true)
