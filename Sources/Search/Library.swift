@@ -115,22 +115,22 @@ private struct KeepRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 6) {
-            FileThumb(url: keep.url, side: 28)
+        HStack(spacing: 8.5) {
+            FileThumb(url: keep.url, side: 26)
             VStack(alignment: .leading, spacing: 1) {
                 Text(keep.name)
-                    .font(.system(size: 13))
-                    .foregroundStyle(ArcLook.ink)
+                    .font(.system(size: 12))
+                    .foregroundStyle(ArcLook.hex(0xE6E6F0))
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(Self.ago.localizedString(for: keep.date, relativeTo: Date()))
-                    .font(.system(size: 11))
-                    .foregroundStyle(ArcLook.muted)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(ArcLook.hex(0x7E7C88))
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 6)
-        .frame(height: 38)
+        .padding(.horizontal, 5)
+        .frame(height: 37.5)
         .background(RoundedRectangle(cornerRadius: ArcLook.radius, style: .continuous)
             .fill(ArcLook.hoverRow.opacity(open && hovering ? 1 : 0)))
         .contentShape(Rectangle())
@@ -158,8 +158,8 @@ struct LibraryDoor: View {
             Image(systemName: "archivebox")
                 .font(.system(size: 12))
                 .foregroundStyle(hovering ? ArcLook.ink : ArcLook.glyph)
-                .frame(width: 25, height: 26)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(ArcLook.hoverRow.opacity(hovering ? 1 : 0)))
+                .frame(width: 21, height: 21)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(hovering ? 0.09 : 0)))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
