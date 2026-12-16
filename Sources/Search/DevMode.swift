@@ -217,47 +217,62 @@ struct DevBar: View {
     private func arcBar(_ url: URL) -> some View {
         HStack(spacing: 0) {
             Image(systemName: url.scheme == "https" ? "lock.fill" : "lock.open.fill")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.9))
-                .padding(.leading, 12)
-                .padding(.trailing, 8)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 16)
+                .padding(.leading, 8)
+                .padding(.trailing, 5)
             Text(url.absoluteString)
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: 8, design: .monospaced))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
             Spacer(minLength: 8)
             arcTool("link", "Copy Address") { browser.copyAddress(of: tab) }
-            arcTool("camera", "Capture…") { browser.toggleSnap() }
-            arcTool("rectangle.expand.vertical", "Capture Full Page") { browser.captureFullPage() }
-            arcTool("trash.slash", "Clear Cookies and Refresh") { browser.clearCookiesAndRefresh() }
+            arcDivider
+            arcTool("photo.on.rectangle", "Capture…") { browser.toggleSnap() }
+            arcTool("camera", "Capture Full Page") { browser.captureFullPage() }
+            arcDivider
             arcTool("terminal", "JavaScript Console") { browser.showConsole() }
-            arcTool("chevron.left.forwardslash.chevron.right", "Web Inspector") { browser.toggleWebInspector() }
-            arcTool("network", "Network Inspector") { browser.showWebNetwork() }
+            arcTool("globe", "Network Inspector") { browser.showWebNetwork() }
             arcTool("scope", "Inspect Element") { browser.inspectElement() }
-            if prefs.splitView { arcTool("rectangle.split.2x1", "Split Current Page") { browser.splitKey() } }
-            arcTool("xmark", "Turn Off Developer Mode for This Site") { mode.set(false, for: url, shy: tab.shy) }
-                .padding(.trailing, 6)
+            arcDivider
+            arcTool("puzzlepiece.extension", "Extensions") { _ = browser.show(InternalPage(.settings, "extensions")) }
+            arcTool("sidebar.right", "Web Inspector") { browser.toggleWebInspector() }
+                .padding(.trailing, 4)
         }
-        .frame(height: 26)
+        .frame(height: 28.5)
         .frame(maxWidth: .infinity)
-        .background(browser.washSpace.tint ?? ArcLook.hex(0x3E43BE))
+        .background(arcStripes(browser.washSpace.tint ?? ArcLook.hex(0x3E43CA)))
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: ArcLook.cardRadius, topTrailingRadius: ArcLook.cardRadius, style: .continuous))
         .transition(.opacity)
     }
 
-    private func arcTool(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(width: 24, height: 26)
-                .contentShape(Rectangle())
+    private var arcDivider: some View {
+        Rectangle().fill(Color.white.opacity(0.22)).frame(width: 1, height: 14).padding(.horizontal, 5)
+    }
+
+    private func arcStripes(_ base: Color) -> some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(base))
+            let period: CGFloat = 24, band: CGFloat = 8
+            var x = -size.height
+            while x < size.width {
+                var path = Path()
+                path.move(to: CGPoint(x: x, y: size.height))
+                path.addLine(to: CGPoint(x: x + band, y: size.height))
+                path.addLine(to: CGPoint(x: x + band + size.height, y: 0))
+                path.addLine(to: CGPoint(x: x + size.height, y: 0))
+                path.closeSubpath()
+                context.fill(path, with: .color(.white.opacity(0.035)))
+                x += period
+            }
         }
-        .buttonStyle(.plain)
-        .help(help)
-        .accessibilityLabel(help)
+    }
+
+    private func arcTool(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
+        ArcBarButton(symbol: symbol, help: help, action: action)
     }
 
     private func tool(_ symbol: String, _ help: String, keys: String? = nil, on: Bool = false,
@@ -273,6 +288,31 @@ struct DevBar: View {
         }
         .buttonStyle(.plain)
         .help(shown)
+        .accessibilityLabel(help)
+    }
+}
+
+private struct ArcBarButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .regular))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(hovering ? 0.16 : 0)))
+                .frame(width: 20, height: 28.5)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .onAppear { Bench.arcHover("devbar:\(symbol)") { hovering = $0 } }
+        .animation(ArcLook.ease, value: hovering)
+        .help(help)
         .accessibilityLabel(help)
     }
 }

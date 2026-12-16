@@ -897,6 +897,7 @@ struct Helm: View {
         @ObservedObject var browser: Browser
         @ObservedObject var tab: Tab
         @ObservedObject var nav: Navigation
+        @ObservedObject private var devMode = DevMode.shared
         var vertical = false
         var spread = false
 
@@ -964,6 +965,9 @@ struct Helm: View {
                                 .shortcut(SiteDataReload.command)
                                 .disabled(!browser.canClearSiteAndReload)
                         }
+                    }
+                    if browser.prefs.arcLook, !vertical, devMode.isOn(tab), tab.isWeb {
+                        ReloadOptions(browser: browser, tab: tab)
                     }
                 }
             }
@@ -3173,5 +3177,32 @@ struct PinField: NSViewRepresentable {
             let browser = browser
             DispatchQueue.main.async { browser.endPinEdit() }
         }
+    }
+}
+
+struct ReloadOptions: View {
+    let browser: Browser
+    let tab: Tab
+    @State private var hovering = false
+
+    var body: some View {
+        Menu {
+            Button("Reload Page") { browser.reload() }
+            Button("Reload Ignoring Cache") { tab.reload(fromOrigin: true) }
+            Button("Clear Cookies and Refresh") { browser.clearCookiesAndRefresh() }
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 7, weight: .bold))
+                .foregroundStyle(hovering ? ArcLook.ink : ArcLook.glyph)
+                .frame(width: 10, height: 26)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .onHover { hovering = $0 }
+        .animation(ArcLook.ease, value: hovering)
+        .accessibilityLabel("Reload options")
     }
 }
