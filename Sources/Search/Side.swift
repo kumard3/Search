@@ -3844,7 +3844,7 @@ struct SpaceHeading: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: space.symbol)
+            SpaceIcon(mark: space.mark)
                 .font(.system(size: size - 1, weight: .medium))
                 .foregroundStyle(space.tint ?? Palette.muted)
                 .frame(width: 16)

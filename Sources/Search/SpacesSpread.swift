@@ -1154,7 +1154,7 @@ extension SpreadPanel {
     }
 
     private var icon: some View {
-        Image(systemName: space.symbol)
+        SpaceIcon(mark: space.mark)
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(space.tint ?? Palette.ink)
     }

@@ -45,7 +45,7 @@ private struct SpaceRow: View {
         VStack(spacing: 0) {
             Rule()
             HStack(spacing: 12) {
-                Image(systemName: space.symbol)
+                SpaceIcon(mark: space.mark)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(space.tint ?? Palette.muted)
                     .frame(width: 18)
@@ -97,7 +97,7 @@ private struct SpaceRow: View {
             return NSItemProvider(object: space.id.uuidString as NSString)
         } preview: {
             HStack(spacing: 8) {
-                Image(systemName: space.symbol)
+                SpaceIcon(mark: space.mark)
                     .foregroundStyle(space.tint ?? Palette.muted)
                 Text(space.name)
             }

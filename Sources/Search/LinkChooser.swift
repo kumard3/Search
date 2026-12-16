@@ -22,7 +22,7 @@ enum LinkChooser {
             spaces(profile.id).map { (space: $0, profile: profile.name) }
         }
         return all.enumerated().map { index, entry in
-            Row(space: entry.space.id, name: entry.space.name, symbol: entry.space.symbol,
+            Row(space: entry.space.id, name: entry.space.name, symbol: entry.space.mark,
                 tint: entry.space.tint, profile: entry.profile, digit: index < 10 ? (index + 1) % 10 : nil)
         }
     }

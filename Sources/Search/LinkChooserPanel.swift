@@ -392,7 +392,7 @@ private struct SpaceRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: row.symbol)
+            SpaceIcon(mark: row.symbol)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(row.tint ?? Palette.muted)
                 .frame(width: SpaceDot.width, height: SpaceDot.width)

@@ -207,7 +207,7 @@ struct PinFolderHeading: View {
                     Button {
                         browser.move(pinFolder: folder.id, toSpace: space.id)
                     } label: {
-                        Label(space.name, systemImage: space.symbol)
+                        SpaceLabel(space: space)
                     }
                 }
                 if browser.spaces.count > 1 { Divider() }

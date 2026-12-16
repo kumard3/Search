@@ -70,7 +70,7 @@ final class MenuImagesTests: XCTestCase {
         defer { browser.closeAll() }
         let space = Space(id: UUID(), name: "Picked", colour: 0, icon: "leaf")
         let menu = SpaceMenu.icons(for: space, in: browser)
-        XCTAssertEqual(menu.items.map(\.title), Spaces.iconNames)
+        XCTAssertEqual(menu.items.map(\.title), Spaces.iconNames + ["Emoji…"])
         for item in menu.items {
             XCTAssertNotNil(item.image, "\(item.title) has its picture")
             XCTAssertTrue(item.drawsImage, "\(item.title): its picture is drawn")

@@ -55,6 +55,9 @@ struct Space: Codable, Identifiable, Equatable {
     /// briefcase for any other that has none yet.
     var symbol: String { icon.flatMap { Spaces.icons.contains($0) ? $0 : nil } ?? (isFirst ? "house" : "briefcase") }
 
+    var emoji: String? { Spaces.emoji(icon) }
+    var mark: String { emoji ?? symbol }
+
     /// Its colour, or nil for none — an index out of range from a newer
     /// Search included. With a gradient, the gradient's first colour.
     var tint: Color? {
@@ -116,6 +119,16 @@ enum Spaces {
         "Music", "Film", "Art", "Photos", "Home", "Reading",
         "Studies", "Shopping", "Travel", "Sport", "Nature", "Personal",
     ]
+
+    static func emoji(_ icon: String?) -> String? {
+        guard let icon, !icons.contains(icon),
+              icon.unicodeScalars.contains(where: { $0.value > 0x2000 && $0.properties.isEmoji }) else { return nil }
+        return icon
+    }
+
+    static func firstEmoji(in text: String) -> String? {
+        text.first { emoji(String($0)) != nil }.map(String.init)
+    }
 
     private static var file: URL { Store.file("spaces.json") }
 
@@ -1378,15 +1391,15 @@ struct SpaceDot: View {
     /// still a moment, under rows and a colour that were already the new
     /// space's (idea 954).
     private var space: Space { browser.washSpace }
-    private var symbol: String { browser.makingSpace ? "plus" : space.symbol }
-    private var key: String { browser.makingSpace ? "new" : "\(space.id.uuidString)-\(space.symbol)" }
+    private var symbol: String { browser.makingSpace ? "plus" : space.mark }
+    private var key: String { browser.makingSpace ? "new" : "\(space.id.uuidString)-\(space.mark)" }
     /// The space's colour, if it has one; none while a new one is being made.
     private var tint: Color? { browser.makingSpace ? nil : space.tint }
 
     var body: some View {
         Button { SpaceMenu.show(for: browser) } label: {
             ZStack {
-                Image(systemName: shown?.symbol ?? symbol)
+                SpaceIcon(mark: shown?.symbol ?? symbol)
                     .font(.system(size: 12, weight: .medium))
                     // Hovered and at rest as the doors beside it are (Door, idea 1034).
                     .foregroundStyle(tint ?? (hovering ? Palette.ink.opacity(0.7) : greys.muted))
@@ -1466,6 +1479,22 @@ struct SpaceDot: View {
             guard turn == naming else { return }
             named = nil
         }
+    }
+}
+
+struct SpaceIcon: View {
+    let mark: String
+
+    var body: some View {
+        if Spaces.emoji(mark) != nil { Text(mark) } else { Image(systemName: mark) }
+    }
+}
+
+struct SpaceLabel: View {
+    let space: Space
+
+    var body: some View {
+        if let emoji = space.emoji { Text("\(emoji)  \(space.name)") } else { Label(space.name, systemImage: space.symbol) }
     }
 }
 
@@ -1729,7 +1758,7 @@ private struct SpaceButton: View {
                     if let number {
                         TabShortcutNumber(number: number, space: true)
                     } else {
-                        Image(systemName: space.symbol)
+                        SpaceIcon(mark: space.mark)
                             .font(.system(size: 11, weight: .medium))
                     }
                 }
@@ -2123,6 +2152,16 @@ enum SpaceMenu {
             choice.showImageAlways()
             icons.addItem(choice)
         }
+        let emoji = item("Emoji…", checked: space.emoji != nil) {
+            Ask.name("Emoji", detail: "Type or paste one emoji. ⌃⌘Space opens the emoji picker.", placeholder: "🙂",
+                     initial: space.emoji ?? "", confirm: "Set") {
+                if let pick = Spaces.firstEmoji(in: $0) { browser.setSpaceIcon(space.id, to: pick) }
+            }
+        }
+        emoji.image = NSImage(systemSymbolName: "face.smiling", accessibilityDescription: "Emoji")?
+            .withSymbolConfiguration(.init(pointSize: 16, weight: .regular))
+        emoji.showImageAlways()
+        icons.addItem(emoji)
         return icons
     }
 
@@ -2143,6 +2182,12 @@ enum SpaceMenu {
 
     /// A space's icon for the menu, in its colour if it has one.
     private static func image(_ symbol: String, tint: Color?) -> NSImage? {
+        if Spaces.emoji(symbol) != nil {
+            return NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+                NSAttributedString(string: symbol, attributes: [.font: NSFont.systemFont(ofSize: 12)]).draw(in: rect)
+                return true
+            }
+        }
         let plain = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         guard let tint else { return plain }
         return plain?.withSymbolConfiguration(.init(paletteColors: [NSColor(tint)]))
@@ -2171,7 +2216,7 @@ enum SpaceMenu {
                 let entry = item(space.name, key: index < 9 ? "\(index + 1)" : "", checked: space.id == browser.spaceID) {
                     browser.goToSpace(space.id)
                 }
-                entry.image = image(space.symbol, tint: space.tint)
+                entry.image = image(space.mark, tint: space.tint)
                 entry.showImageAlways()
                 menu.addItem(entry)
                 index += 1

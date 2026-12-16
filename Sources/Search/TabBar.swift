@@ -2354,7 +2354,7 @@ struct TabMenu: View {
                     Button {
                         browser.move(picked, toSpace: space.id)
                     } label: {
-                        Label(space.name, systemImage: space.symbol)
+                        SpaceLabel(space: space)
                     }
                 }
                 if browser.spaces.count > 1 { Divider() }
@@ -2510,7 +2510,7 @@ struct TabMenu: View {
                     Button {
                         browser.move(tab, toSpace: space.id)
                     } label: {
-                        Label(space.name, systemImage: space.symbol)
+                        SpaceLabel(space: space)
                     }
                 }
                 if browser.spaces.count > 1 { Divider() }

@@ -1144,7 +1144,7 @@ struct LittleSpacesMenu: View {
             pick(row.space)
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: row.symbol)
+                SpaceIcon(mark: row.symbol)
                     .font(.system(size: 12))
                     .foregroundStyle(row.tint ?? Palette.muted)
                     .frame(width: 16)
