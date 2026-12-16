@@ -909,7 +909,7 @@ struct SideBar: View {
                     // The space's name over its rows, fixed like the pins
                     // while they scroll. Not in the column of icons.
                     if browser.showsSpaceHeading, !icons {
-                        SpaceHeading(space: browser.spaces[index], size: prefs.sideTitle)
+                        spaceHeading(browser.spaces[index])
                     }
                     // The bookmarks bar, with it in the column: the same in
                     // every space, so it stays put while the rows under it
@@ -1106,14 +1106,15 @@ struct SideBar: View {
         let listed = row.tabs.filter { tab in
             Browser.pinnedAsRow(tab, rows: prefs.showsPinRows, sidebar: prefs.sidebar, splits: row.splits, in: row.tabs)
         }
+        let folds = foldedPins(space)
         // In their folders, as on screen, with Folders in pinned rows on.
         // Listed pins as tiles (#2529): bare grid when folders are empty.
         let folders = prefs.showsPinFolders ? PinFolders.folders(space) : []
         let tileListed = prefs.showsListedPinTiles && folders.isEmpty
-        let grid = tileListed ? listed : []
+        let grid = tileListed ? listed.filter { !folds || $0.id == row.active } : []
         let pinLines = folders.isEmpty
-            ? (tileListed ? [] : listed.map { PinRowLine.pin($0, depth: 0) })
-            : Browser.pinRowLines(listed, folders: folders, showing: row.active)
+            ? (tileListed ? [] : listed.filter { !folds || $0.id == row.active }.map { PinRowLine.pin($0, depth: 0) })
+            : Self.folded(Browser.pinRowLines(listed, folders: folders, showing: row.active), folds, row.active)
         let bands = folders.isEmpty ? [:] : PinFolderBand.pieces(pinLines)
         let (groups, rest) = row.drawn(groupsOn: prefs.usesTabGroups, splitView: prefs.splitView)
         let keeps = showsLine(kept: pins.count + listed.count + groups.count, listed: listed.count, loose: rest.filter { !$0.isBlank }.count)
@@ -1140,7 +1141,7 @@ struct SideBar: View {
                 .padding(.bottom, 10)
             }
             if browser.showsSpaceHeading, !icons, let named = browser.spaces.first(where: { $0.id == space }) {
-                SpaceHeading(space: named, size: prefs.sideTitle)
+                spaceHeading(named)
             }
             if showsMarks {
                 SideBookmarks(browser: browser, prefs: prefs, bookmarks: marks, compact: icons, names: titled, room: width - 20,
@@ -1357,7 +1358,7 @@ struct SideBar: View {
         let displayed = browser.displayedTabs
         let listed = browser.listedPins.count
         let ungrouped = browser.looseRow.count
-        let listBlock = listedHeight(listed)
+        let listBlock = listedHeight(shownListedPins.count)
             + (showsLine(kept: keptCount, listed: listed, loose: ungrouped) ? KeepLine.height + SideBar.gap : 0)
         let grouped = prefs.usesTabGroups ? browser.tabGroups.map { browser.visibleTabs(in: $0) } : []
         let rows = prefs.usesTabGroups
@@ -1379,6 +1380,33 @@ struct SideBar: View {
         return listBlock + loose + (prefs.hidesNewTabRow ? 0 : rowHeight) + 8
     }
 
+    private func foldedPins(_ space: UUID) -> Bool { !icons && browser.pinsFolded(in: space) }
+
+    /// With the space's name folding its pinned rows, only the tab in front
+    /// stays among them.
+    private var shownListedPins: [Tab] {
+        foldedPins(browser.spaceID) ? browser.listedPins.filter { $0.id == browser.activeID } : browser.listedPins
+    }
+
+    private func shownPinLines() -> [PinRowLine] {
+        Self.folded(browser.pinRowLines(), foldedPins(browser.spaceID), browser.activeID)
+    }
+
+    static func folded(_ lines: [PinRowLine], _ folds: Bool, _ active: Tab.ID?) -> [PinRowLine] {
+        guard folds else { return lines }
+        return lines.compactMap { line in
+            if case .pin(let tab, _) = line, tab.id == active { return .pin(tab, depth: 0) }
+            return nil
+        }
+    }
+
+    private func spaceHeading(_ space: Space) -> SpaceHeading {
+        SpaceHeading(space: space, size: prefs.sideTitle, folds: prefs.foldPins,
+                     folded: browser.pinsFolded(in: space.id)) {
+            withAnimation(Motion.settle) { browser.togglePinsFolded(in: space.id) }
+        }
+    }
+
     /// The pinned rows' height: each row, or with pin folders each line,
     /// the gap under it, and one more under them all — or a bare tile grid
     /// when Listed pins as tiles is on and there are no folders (#2529).
@@ -1390,7 +1418,7 @@ struct SideBar: View {
             return CGFloat(listed) * (rowHeight + SideBar.gap) + (listed > 0 ? SideBar.gap : 0)
         }
         let heading = PinFolderHeading.height(prefs, compact: icons)
-        let lines = browser.pinRowLines()
+        let lines = shownPinLines()
         let total = lines.reduce(CGFloat(0)) { sum, line in
             if case .folder = line { return sum + heading + SideBar.gap }
             return sum + rowHeight + SideBar.gap
@@ -1667,7 +1695,7 @@ struct SideBar: View {
     /// goes; a mark shows where.
     private var foldered: some View {
         // A split pinned whole is one line, drawn at its first page.
-        let lines = browser.pinRowLines().filter { line in
+        let lines = shownPinLines().filter { line in
             if case .pin(let tab, _) = line { return browser.standsInRow(tab) }
             return true
         }
@@ -1735,7 +1763,7 @@ struct SideBar: View {
     /// The pin folders' lines as measured, for where something let go
     /// among them goes.
     private func measuredPinLines() -> (lines: [(line: PinTree.Line, frame: CGRect)], folders: [UUID: UUID?]) {
-        let lines = browser.pinRowLines()
+        let lines = shownPinLines()
         let measured = lines.compactMap { line -> (line: PinTree.Line, frame: CGRect)? in
             guard let drawn = pinLineFrames.rects[line.id] else { return nil }
             let rect = drawn.insetBy(dx: 0, dy: -folderGap / 2)
@@ -1824,7 +1852,7 @@ struct SideBar: View {
     /// The space's own pins with no folder: squares as the pins every space
     /// keeps are, bare at rest (Zen).
     private var tiledListed: some View {
-        let pins = browser.listedPins.filter { browser.standsInRow($0) }
+        let pins = shownListedPins.filter { browser.standsInRow($0) }
         let squares = browser.squarePins.count
         let ghost: Int? = if case .listed(let at)? = crossing?.target { at } else { nil }
         let all = listedCells(pins.count + (ghost == nil ? 0 : 1))
@@ -1851,7 +1879,7 @@ struct SideBar: View {
 
     /// Tall listed rows, with no folder to draw.
     private var rowListed: some View {
-        let pins = browser.listedPins.filter { browser.standsInRow($0) }
+        let pins = shownListedPins.filter { browser.standsInRow($0) }
         let squares = browser.squarePins.count
         let ghost: Int? = if case .listed(let at)? = crossing?.target { at } else { nil }
         let pinSteps = steps(pins)
@@ -3836,14 +3864,35 @@ struct KeepLine: View {
 /// The space's icon and name above the column's rows, as Arc heads its
 /// pinned tabs with the space's name (Settings › Spaces & Pins › Advanced ›
 /// Space name above the tabs). One quiet line: the icon in the space's
-/// colour, the name in the muted ink, and nothing to press.
+/// colour, the name in the muted ink; with Fold pinned tabs under the space's
+/// name on, a chevron and a press that folds the pinned rows.
 struct SpaceHeading: View {
     static let height: CGFloat = 28
     let space: Space
     let size: CGFloat
+    var folds = false
+    var folded = false
+    var toggle: () -> Void = {}
 
     var body: some View {
+        if folds {
+            Button(action: toggle) { line }
+                .buttonStyle(.plain)
+                .accessibilityValue(folded ? "Pinned tabs folded" : "")
+        } else {
+            line
+        }
+    }
+
+    private var line: some View {
         HStack(spacing: 8) {
+            if folds {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: size - 3, weight: .semibold))
+                    .foregroundStyle(Palette.muted)
+                    .rotationEffect(.degrees(folded ? 0 : 90))
+                    .frame(width: 10)
+            }
             Image(systemName: space.symbol)
                 .font(.system(size: size - 1, weight: .medium))
                 .foregroundStyle(space.tint ?? Palette.muted)
