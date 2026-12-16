@@ -265,7 +265,7 @@ extension Browser {
         return busy(tab)
     }
 
-    static let agentSleepAfter: TimeInterval = 120
+    nonisolated static let agentSleepAfter: TimeInterval = 120
 
     func agentMaySleep(_ tab: Tab, after wait: TimeInterval = Browser.agentSleepAfter,
                        now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
