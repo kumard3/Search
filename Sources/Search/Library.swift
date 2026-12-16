@@ -405,7 +405,7 @@ private struct DownloadsList: View {
                 ForEach(LibraryList.recent(loot.kept, limit: 200)) { KeepRow(keep: $0, open: true) }
             }
             .padding(.horizontal, ArcLook.inset)
-            .padding(.top, 7)
+            .padding(.top, Metrics.strip + 7)
         }
     }
 }
