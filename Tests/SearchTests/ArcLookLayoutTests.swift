@@ -33,7 +33,7 @@ final class ArcLookLayoutTests: XCTestCase {
             let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: width, height: 600),
                                   styleMask: .borderless, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SideBar(browser: browser, prefs: prefs))
+            window.contentView = NSHostingView(rootView: SideBar(browser: browser, prefs: prefs, onFrame: true, corner: 0).frame(maxHeight: .infinity, alignment: .top))
             window.orderFrontRegardless()
             try await Task.sleep(for: .milliseconds(400))
             let line = try XCTUnwrap(AddressLine.drawnLine, "width \(width)")
