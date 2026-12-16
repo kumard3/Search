@@ -726,6 +726,7 @@ struct ContentView: View {
             // alike. Edge to edge the column and the strip bring their own.
             // None over the Home background (chromeWash).
             if cards && !browser.glassy { SpaceWash(look: browser.chromeWash, mix: browser.washMix) }
+            if browser.prefs.arcLook && fullscreenTab == nil { ArcLook.ground }
 
             // One stage, always. It starts beside the column and under the
             // strip, not behind them — a page sliding beneath floating chrome

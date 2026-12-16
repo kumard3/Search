@@ -7200,6 +7200,12 @@ final class Bench {
             if let zoom = request["pageZoom"] as? Double { browser.prefs.pageZoom = zoom }
             if let on = request["sidebar"] as? Bool { browser.prefs.sidebar = on }
             if let on = request["arclook"] as? Bool { browser.prefs.arcLook = on }
+            if let on = request["libraryhover"] as? Bool { browser.prefs.libraryHover = on }
+            if let row = request["hoverrow"] as? String {
+                let ids = browser.displayedTabs.map(\.id).filter { Bench.hoverRows[$0] != nil }
+                ids.forEach { Bench.hoverRows[$0]?(false) }
+                if let at = Int(row), ids.indices.contains(at) { Bench.hoverRows[ids[at]]?(true) }
+            }
             if let name = request["library"] as? String { browser.prefs.library = LibraryPage.allCases.first { "\($0)" == name } }
             // Swipe between pages, standing in for the Mac's own setting.
             if let on = request["swipepages"] as? Bool, Store.testing { Swipe.testing = on }
