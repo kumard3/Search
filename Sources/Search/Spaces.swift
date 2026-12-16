@@ -1743,7 +1743,7 @@ private struct SpaceButton: View {
                 Text(emoji)
                     .font(.system(size: 12))
                     .saturation(current || hovering ? 1 : 0)
-                    .opacity(current ? 1 : hovering ? 0.8 : 0.4)
+                    .opacity(current || hovering ? 1 : 0.35)
             } else {
                 Circle()
                     .fill(current ? ArcLook.glyph : ArcLook.dot)

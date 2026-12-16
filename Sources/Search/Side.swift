@@ -34,6 +34,7 @@ enum ArcLook {
     static let line = hex(0x323241)
     static let clear = hex(0x585763)
     static let dot = hex(0x3C3847)
+    static let hoverRow = Color.white.opacity(0.055)
 
     static func columns(_ count: Int) -> Int {
         let rows = (count + 3) / 4
@@ -1455,9 +1456,9 @@ struct SideBar: View {
 
     private func spaceHeading(_ space: Space) -> SpaceHeading {
         SpaceHeading(space: space, size: prefs.sideTitle, arc: prefs.arcLook, folds: prefs.foldPins,
-                     folded: browser.pinsFolded(in: space.id)) {
+                     folded: browser.pinsFolded(in: space.id), toggle: {
             withAnimation(Motion.settle) { browser.togglePinsFolded(in: space.id) }
-        }
+        }, more: { SpaceMenu.show(for: browser) })
     }
 
     /// The pinned rows' height: each row, or with pin folders each line,
@@ -3730,14 +3731,14 @@ private struct SideRow: View, Equatable {
                         // grouped tab's cross closes it, as a loose tab's
                         // does (idea 1412).
                         Image(systemName: RowCross.symbol(pinned: tab.pin != nil, deletes: prefs.pinCrossDeletes))
-                            .font(.system(size: 8, weight: .semibold))
+                            .font(.system(size: prefs.arcLook ? 12 : 8, weight: .semibold))
                             .foregroundStyle(Palette.muted)
-                            .frame(width: 15, height: 15)
-                            .background(Palette.ink.opacity(0.07), in: Circle())
+                            .frame(width: prefs.arcLook ? 20 : 15, height: prefs.arcLook ? 20 : 15)
+                            .background(Palette.ink.opacity(prefs.arcLook ? 0 : 0.07), in: Circle())
                             .transition(.opacity)
                     }
                 }
-                .frame(width: 15, height: 15)
+                .frame(width: prefs.arcLook ? 20 : 15, height: prefs.arcLook ? 20 : 15)
                 .overlay {
                     Color.clear
                         .frame(width: 30, height: prefs.sideRow)
@@ -3747,7 +3748,7 @@ private struct SideRow: View, Equatable {
                             if deletes { browser.deletePin(tab) } else { close() }
                         }
                 }
-                .padding(.trailing, 7)
+                .padding(.trailing, prefs.arcLook ? 8 : 7)
             }
         }
         .animation(Motion.quick, value: nav.loading)
@@ -3835,7 +3836,7 @@ private struct SideRow: View, Equatable {
                 .fill(greys.wash)
         } else if hovering {
             RoundedRectangle(cornerRadius: prefs.arcLook ? ArcLook.radius : 9, style: .continuous)
-                .fill(prefs.arcLook ? ArcLook.live.opacity(0.5) : greys.hover)
+                .fill(prefs.arcLook ? ArcLook.hoverRow : greys.hover)
         }
     }
 
@@ -3884,7 +3885,7 @@ struct Quiet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(hovering ? (arc ? ArcLook.live.opacity(0.5) : greys.hover) : .clear)
+                    .fill(hovering ? (arc ? ArcLook.hoverRow : greys.hover) : .clear)
             )
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
@@ -3955,6 +3956,7 @@ struct SpaceHeading: View {
     var folds = false
     var folded = false
     var toggle: () -> Void = {}
+    var more: () -> Void = {}
 
     var body: some View {
         if folds {
@@ -3995,8 +3997,20 @@ struct SpaceHeading: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 0)
+            if arc && hovering {
+                Button(action: more) {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(ArcLook.muted)
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .transition(.opacity)
+            }
         }
         .padding(.horizontal, arc ? ArcLook.lead : 10)
+        .animation(Motion.quick, value: hovering)
         .onHover { hovering = $0 }
         .frame(height: arc ? ArcLook.row : SpaceHeading.height)
         .accessibilityElement(children: .ignore)

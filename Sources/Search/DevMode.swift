@@ -108,6 +108,32 @@ final class DevMode: ObservableObject {
 }
 
 extension Browser {
+    func copyQuote(of tab: Tab? = nil) {
+        guard let tab = tab ?? tabInFront, let url = tab.address else { return }
+        let link = Browser.markdownLink(Browser.ownTitle(of: tab), url)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("> " + link, forType: .string)
+        announce("Quote copied")
+    }
+
+    func viewSource() {
+        guard let tab = active, let host = DevMode.host(of: tab.pageAddress) else { return }
+        tab.web.evaluateJavaScript("document.documentElement.outerHTML") { [weak self] html, _ in
+            guard let self, let html = html as? String else { return }
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("Source of \(host).txt")
+            guard (try? html.write(to: file, atomically: true, encoding: .utf8)) != nil else { return }
+            _ = self.open(file, foreground: true)
+        }
+    }
+
+    func captureFullPage() {
+        guard let tab = active else { return }
+        tab.web.evaluateJavaScript("[document.documentElement.scrollWidth, document.documentElement.scrollHeight]") { [weak self] value, _ in
+            guard let self, let size = value as? [Double], size.count == 2 else { return }
+            self.snap(SnapGeometry.Choice(kind: .page, document: CGSize(width: size[0], height: size[1])), in: tab)
+        }
+    }
+
     /// ⇧⌥⌘I, and the site card's switch: Developer Mode for the site in front.
     func toggleDeveloperMode() {
         guard let tab = active, DevMode.host(of: tab.pageAddress) != nil else { return }
@@ -125,7 +151,9 @@ struct DevBar: View {
     @ObservedObject private var prefs = Shared.prefs
 
     var body: some View {
-        if mode.isOn(tab), let url = tab.pageAddress {
+        if mode.isOn(tab), let url = tab.pageAddress, prefs.arcLook {
+            arcBar(url)
+        } else if mode.isOn(tab), let url = tab.pageAddress {
             let noCache = mode.skipsCache(url)
             HStack(spacing: 2) {
                 Image(systemName: "chevron.left.forwardslash.chevron.right")
@@ -165,6 +193,49 @@ struct DevBar: View {
             .padding(10)
             .transition(.opacity)
         }
+    }
+
+    private func arcBar(_ url: URL) -> some View {
+        HStack(spacing: 0) {
+            Image(systemName: url.scheme == "https" ? "lock.fill" : "lock.open.fill")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.9))
+                .padding(.leading, 12)
+                .padding(.trailing, 8)
+            Text(url.absoluteString)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+            Spacer(minLength: 8)
+            arcTool("link", "Copy Address") { browser.copyAddress(of: tab) }
+            arcTool("camera", "Capture…") { browser.toggleSnap() }
+            arcTool("terminal", "JavaScript Console") { browser.showConsole() }
+            arcTool("network", "Web Inspector") { browser.toggleWebInspector() }
+            arcTool("scope", "Inspect Element") { browser.inspectElement() }
+            if prefs.splitView { arcTool("rectangle.split.2x1", "Split Current Page") { browser.splitKey() } }
+            arcTool("xmark", "Turn Off Developer Mode for This Site") { mode.set(false, for: url, shy: tab.shy) }
+                .padding(.trailing, 6)
+        }
+        .frame(height: 26)
+        .frame(maxWidth: .infinity)
+        .background(browser.washSpace.tint ?? ArcLook.hex(0x3E43BE))
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: ArcLook.cardRadius, topTrailingRadius: ArcLook.cardRadius, style: .continuous))
+        .transition(.opacity)
+    }
+
+    private func arcTool(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: 24, height: 26)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
     }
 
     private func tool(_ symbol: String, _ help: String, keys: String? = nil, on: Bool = false,

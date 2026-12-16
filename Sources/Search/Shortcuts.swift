@@ -294,6 +294,8 @@ struct Command: Identifiable {
         // No key until you give one: Arc's ⇧⌘2 is a shifted digit, which
         // the menus read as a different character on many keyboards.
         Command("view.capture", "Capture…", .view, nil) { $0.toggleSnap() },
+        Command("view.captureFull", "Capture Full Page", .view, nil) { $0.captureFullPage() },
+        Command("view.source", "View Source", .view, KeyCombo("u", option: true)) { $0.viewSource() },
         Command("view.hide", "Hide Elements…", .view, KeyCombo("h", shift: true)) { $0.toggleHiding() },
         Command("view.hidden", "Hidden on This Site…", .view, KeyCombo("u", shift: true)) { $0.reviewing.toggle() },
         Command("view.style", "Edit Site Style…", .view, nil) { $0.editSiteStyle() },
@@ -382,6 +384,8 @@ struct Command: Identifiable {
         Command("tabs.duplicate", "Duplicate Tab", .tabs, KeyCombo("d")) { $0.duplicate() },
         Command("tabs.copyAddress", "Copy Address", .tabs, KeyCombo("c", shift: true)) { $0.copyAddress() },
         Command("tabs.copyMarkdown", "Copy as Markdown Link", .tabs, nil) { $0.copyMarkdownLink() },
+        Command("tabs.copyQuote", "Copy as Quote", .tabs, nil) { $0.copyQuote() },
+        Command("tabs.clearUnpinned", "Clear Unpinned Tabs", .tabs, nil) { $0.clearTabs() },
         Command("tabs.pasteAndGo", "Paste and Go", .tabs, KeyCombo("v", shift: true)) { $0.pasteAndGo() },
         Command("tabs.closeOthers", "Close Other Tabs", .tabs, nil) { browser in
             if let tab = browser.active { browser.closeOthers(but: tab) }
