@@ -2842,6 +2842,16 @@ final class Browser: NSObject, ObservableObject {
     /// while the rows are off: they are drawn as squares then.
     var listedPins: [Tab] { tabs.filter(pinnedAsRow) }
 
+    /// Whether the space's name has folded its pinned rows (Settings › Spaces
+    /// › Fold pinned tabs under the space's name).
+    func pinsFolded(in space: UUID) -> Bool {
+        prefs.foldPins && showsSpaceHeading && prefs.foldedPinSpaces.contains(space)
+    }
+
+    func togglePinsFolded(in space: UUID) {
+        if prefs.foldedPinSpaces.contains(space) { prefs.foldedPinSpaces.remove(space) } else { prefs.foldedPinSpaces.insert(space) }
+    }
+
     /// A pin drawn as a row under the squares: one kept as a row while the
     /// rows are on.
     func pinnedAsRow(_ tab: Tab) -> Bool {

@@ -1698,6 +1698,17 @@ final class Preferences: ObservableObject {
     }
     nonisolated static let spaceHeadingKey = "spaces.heading"
     var showsSpaceHeading: Bool { spaceHeading && usesSpaces }
+    /// The space's name folds its pinned rows when pressed (Arc). Off unless
+    /// asked for, and only with the name shown.
+    @Published var foldPins: Bool {
+        didSet { store.set(foldPins, forKey: Preferences.foldPinsKey) }
+    }
+    nonisolated static let foldPinsKey = "spaces.foldPins"
+    /// The spaces whose pinned rows are folded, kept through relaunches.
+    @Published var foldedPinSpaces: Set<UUID> {
+        didSet { store.set(foldedPinSpaces.map(\.uuidString).sorted(), forKey: Preferences.foldedPinSpacesKey) }
+    }
+    nonisolated static let foldedPinSpacesKey = "spaces.foldedPins"
     /// Past the last space, go to the first instead of the New Space card
     /// (and before the first, to the last). Off unless asked for: today a
     /// swipe past the end still opens that card (idea 449, #2271).
@@ -2557,6 +2568,8 @@ final class Preferences: ObservableObject {
         spaceDots = store.bool(forKey: Preferences.spaceDotsKey)
         spacePlus = store.object(forKey: Preferences.spacePlusKey) as? Bool ?? true
         spaceHeading = store.bool(forKey: Preferences.spaceHeadingKey)
+        foldPins = store.bool(forKey: Preferences.foldPinsKey)
+        foldedPinSpaces = Set((store.array(forKey: Preferences.foldedPinSpacesKey) as? [String] ?? []).compactMap(UUID.init(uuidString:)))
         wrapSpaces = store.bool(forKey: Preferences.wrapSpacesKey)
         spreadDoor = store.bool(forKey: Preferences.spreadDoorKey)
         spreadPages = store.bool(forKey: Preferences.spreadPagesKey)

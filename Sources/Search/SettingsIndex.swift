@@ -824,6 +824,11 @@ enum SettingsIndex {
               more: "A quiet line under the pinned squares, in the space's colour for its icon, so you see which space you are in without looking at the foot of the column. Not shown in the column of icons.",
               keys: [Preferences.spaceHeadingKey],
               words: ["arc", "spaces", "name", "title", "heading", "header", "label"], advanced: true, within: "spaces.extras"),
+        .init(id: "spaces.foldPins", group: "spaces", icon: "chevron.right",
+              title: "Fold pinned tabs under the space's name", detail: "A press on the name folds the pinned rows, as in Arc",
+              more: "The name gets a chevron. Pressed, it folds every pinned row and folder of that space, except the tab you are on; the squares, the tabs below and the new tab row stay. Each space remembers its own fold.",
+              keys: [Preferences.foldPinsKey],
+              words: ["arc", "spaces", "fold", "collapse", "pinned", "pins", "hide", "name", "heading", "chevron"], parent: "spaces.heading", advanced: true, within: "spaces.extras"),
         .init(id: "spaces.wrap", group: "spaces", icon: "arrow.triangle.2.circlepath",
               title: "Wrap spaces at the ends", detail: "Past the last space comes the first, and before the first the last",
               more: "A swipe, the mouse wheel over the tabs, Next Space and Previous Space, and the mouse's back and forward buttons go round rather than stopping for the New Space card. New Space… in the menu still makes one. With only one space, past it still opens that card. Off unless turned on.",
@@ -1390,6 +1395,7 @@ enum SettingsIndex {
         case "profiles.oneWindow": return Profiles.shared.several
         case "spaces.links", "links.ask", "spaces.buttons", "spaces.spread", "spaces.wrap", "spaces.heading", "pins.sameTab", "signins.manage": return prefs.usesSpaces
         case "spaces.dots", "spaces.plus": return prefs.showsSpaceButtons
+        case "spaces.foldPins": return prefs.showsSpaceHeading
         case "spaces.spreadPages": return prefs.usesSpaces && prefs.spreadDoor
         case "tabs.frontBeside", "tabs.newAfterCurrent": return prefs.newTabPlace == .next
         case "newtab.recent", "newtab.arc": return prefs.floatingNewTab
@@ -1448,6 +1454,7 @@ enum SettingsIndex {
         case "profiles.oneWindow": return "Only with more than one profile"
         case "spaces.links", "links.ask", "spaces.buttons", "spaces.spread", "spaces.wrap", "spaces.heading", "pins.sameTab", "signins.manage": return "Only with Spaces on"
         case "spaces.dots", "spaces.plus": return "Only with One button per space on"
+        case "spaces.foldPins": return "Only with Space name above the tabs on"
         case "spaces.spreadPages": return "Only with Every space side by side on"
         case "sidebar.player": return "Only with titles in the sidebar"
         case "tabs.frontBeside", "tabs.newAfterCurrent": return "Only with New tab position on After current"
