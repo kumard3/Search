@@ -1516,6 +1516,7 @@ struct SpaceButtons: View {
 
     /// When a drag last ended: the click that ends it isn't a click.
     @MainActor static var dropped = Date.distantPast
+    static let squeezedDot: CGFloat = 8
     private static let gap: CGFloat = 2
     private static let row = "spaceButtons"
 
@@ -1753,7 +1754,7 @@ private struct SpaceButton: View {
                     .scaleEffect(dot ? (hovering ? 1.25 : 1) : 0.3)
             }
             // A dot's place is narrow along the row, the row's height kept.
-            .frame(minWidth: dotted && !vertical ? Self.dotSlot : squeezes ? 20 : 26, idealWidth: dotted && !vertical ? Self.dotSlot : 26,
+            .frame(minWidth: dotted && !vertical ? (squeezes ? SpaceButtons.squeezedDot : Self.dotSlot) : squeezes ? 20 : 26, idealWidth: dotted && !vertical ? Self.dotSlot : 26,
                    maxWidth: dotted && !vertical ? Self.dotSlot : 26,
                    minHeight: dotted && vertical ? Self.dotSlot : 26, maxHeight: dotted && vertical ? Self.dotSlot : 26)
             .background(

@@ -2777,7 +2777,9 @@ private struct SideFoot: View {
         if browser.showsSpaces && prefs.showsSpreadDoor { doors += 1 }  // every space side by side
         if prefs.showsProfileDoor { doors += 1 }
         if FetchDoor.shows(gauge, prefs, hanging: browser.downloadsHanging) { doors += 1 }
-        return CGFloat(doors) * (26 + 2) + CGFloat(spaces) * (20 + 2) - 2 <= width - 2 * 10
+        let dotted = prefs.spaceDots ? max(0, browser.spaces.count - 1) : 0
+        return CGFloat(doors) * (26 + 2) + CGFloat(spaces - dotted) * (20 + 2)
+            + CGFloat(dotted) * (SpaceButtons.squeezedDot + 2) - 2 <= width - 2 * 10
     }
 
     /// The puzzle, drawn only with an extension installed (ExtensionButtons).

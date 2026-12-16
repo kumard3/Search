@@ -185,6 +185,7 @@ enum Store {
         cookies.forEach(followCookies)
         // Every store there is, not only those still waiting above: their
         // session cookies from the last run come back before the page loads.
+        ArcCookies.bringIn()
         Spaces.everyStore.forEach(SessionCookies.keep)
     }
 
