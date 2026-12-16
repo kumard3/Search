@@ -194,8 +194,8 @@ struct SideBar: View {
     private var titled: Bool { prefs.iconsOpened }
     /// The room the squares and the bookmarks keep their places in while the
     /// titles are open: the icons' own, so nothing moves down the column.
-    private var edge: CGFloat { prefs.arcLook ? ArcLook.inset : 10 }
-    private var gutter: CGFloat { 2 * edge }
+    private var inset: CGFloat { prefs.arcLook ? ArcLook.inset : 10 }
+    private var gutter: CGFloat { 2 * inset }
     @MainActor static func gutter(_ prefs: Preferences) -> CGFloat { prefs.arcLook ? 2 * ArcLook.inset : 20 }
     private var laidRoom: CGFloat { (titled ? Metrics.iconColumn : width) - gutter }
     /// The strip the column narrows to (Preferences.narrowStrip): icons
@@ -514,7 +514,7 @@ struct SideBar: View {
 
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, edge)
+            .padding(.horizontal, inset)
             // Back, forward and reload going down under the lights or back
             // up beside them as the edge passes 176, and the rows moving down
             // with them: on the column's own glide, so a drag across the
@@ -538,14 +538,14 @@ struct SideBar: View {
                 // in the column rather than over the page (AgentBanner).
                 if agentHere, !icons {
                     AgentStatus(browser: browser, style: .row, spacing: SideBar.playerGap)
-                        .padding(.horizontal, edge)
+                        .padding(.horizontal, inset)
                         .padding(.bottom, SideBar.playerGap)
                         .transition(.opacity)
                 }
                 // One row for each tab playing out of sight, the newest on top.
                 ForEach(browser.players, id: \.id) { tab in
                     PlayerRow(browser: browser, prefs: prefs, tab: tab)
-                        .padding(.horizontal, edge)
+                        .padding(.horizontal, inset)
                         .padding(.bottom, SideBar.playerGap)
                         .transition(.opacity)
                 }
@@ -563,7 +563,7 @@ struct SideBar: View {
                             UpdateNoticeRow(prefs: prefs)
                         }
                     }
-                    .padding(.horizontal, edge)
+                    .padding(.horizontal, inset)
                     .padding(.bottom, SideBar.playerGap)
                     .transition(.opacity)
                 }
@@ -831,7 +831,7 @@ struct SideBar: View {
         // the edge it comes in from (#1757).
         .overlay { CardRing(pull: browser.cardPull) }
             // The pages are the column's whole width, each with its own margin.
-            .padding(.horizontal, -edge)
+            .padding(.horizontal, -inset)
             // The room there is, and never more: another space's rows, drawn
             // whole while they pass, run on past the foot rather than making the
             // column taller than the window. With no minimum, a long space coming
@@ -878,7 +878,7 @@ struct SideBar: View {
                     if let page = browser.beyondPage(step) {
                         let slot = step < 0 ? -1 - at : browser.spaces.count - at
                         preview(page.row, space: page.space.id, pill: before, marks: Profiles.bookmarks(page.profile))
-                            .padding(.horizontal, edge)
+                            .padding(.horizontal, inset)
                             .frame(width: width, alignment: .topLeading)
                             .environment(\.inSpaceMap, true)
                             .modifier(SwipeShift(offset: offset, by: CGFloat(slot) * width, across: true, park: width))
@@ -929,7 +929,7 @@ struct SideBar: View {
         let scrolled = here ? browser.mapScroll(fits: fits) : nil
         if here { browser.mapDrew = (fits, scrolled) }
         return preview(row, space: space, pill: before, scrolled: scrolled, held: held)
-            .padding(.horizontal, edge)
+            .padding(.horizontal, inset)
             .frame(width: width, alignment: .topLeading)
             .environment(\.inSpaceMap, true)
     }
@@ -1117,7 +1117,7 @@ struct SideBar: View {
                         space: browser.spaces[index].id, pill: pill)
             }
         }
-        .padding(.horizontal, edge)
+        .padding(.horizontal, inset)
         .frame(width: width, alignment: .topLeading)
     }
 
