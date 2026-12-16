@@ -852,6 +852,9 @@ final class SpaceSwipe {
             return
         }
         guard target != here, target >= 0, target <= furthest(browser, stroke: true) else {
+            if SpaceSwipe.opensLibrary(here: here, step: step, far: far, cancelled: cancelled, wraps: browser.spacesWrap, arc: browser.prefs.arcLook) {
+                browser.openLibrary(.archived)
+            }
             // Back where they were: the space on screen, or on its way in.
             cardComing(browser, false)
             if let coming = browser.spaceComing, !browser.makingSpace, !Motion.reduced {
@@ -868,6 +871,10 @@ final class SpaceSwipe {
         letGoSpeed = speed
         slide(browser, to: target, from: here, step: step)
         letGoSpeed = nil
+    }
+
+    nonisolated static func opensLibrary(here: Int, step: Int, far: Bool, cancelled: Bool, wraps: Bool, arc: Bool) -> Bool {
+        arc && far && !cancelled && !wraps && here == 0 && step < 0
     }
 
     /// Whether fingers have `browser`'s rows now (WashMix).

@@ -639,7 +639,10 @@ final class Preferences: ObservableObject {
     var columnWidth: CGFloat {
         (iconColumn ? Metrics.iconColumn : narrowsToIcons ? max(Metrics.sideMin, sideWidth) : sideWidth) + libraryExtra
     }
-    @Published var library: LibraryPage?
+    @Published var library: LibraryPage? {
+        didSet { if let library { libraryLast = library } }
+    }
+    var libraryLast = LibraryPage.downloads
     @Published var libraryHover = false
     var libraryExtra: CGFloat { arcLook && library != nil && !iconColumn ? ArcLook.libraryExtra : 0 }
     /// The column's width as the page beside it is laid out: the icons'

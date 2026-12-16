@@ -83,4 +83,17 @@ final class ArcLookTests: XCTestCase {
         XCTAssertFalse(Browser.cookie("hub.com", covers: "github.com"))
         XCTAssertFalse(Browser.cookie("api.github.com", covers: "github.com"))
     }
+
+    func testSwipePastTheFirstSpaceOpensTheLibrary() {
+        let opens = { (here: Int, step: Int, far: Bool, cancelled: Bool, wraps: Bool, arc: Bool) in
+            SpaceSwipe.opensLibrary(here: here, step: step, far: far, cancelled: cancelled, wraps: wraps, arc: arc)
+        }
+        XCTAssertTrue(opens(0, -1, true, false, false, true))
+        XCTAssertFalse(opens(1, -1, true, false, false, true))
+        XCTAssertFalse(opens(0, 1, true, false, false, true))
+        XCTAssertFalse(opens(0, -1, false, false, false, true))
+        XCTAssertFalse(opens(0, -1, true, true, false, true))
+        XCTAssertFalse(opens(0, -1, true, false, true, true))
+        XCTAssertFalse(opens(0, -1, true, false, false, false))
+    }
 }

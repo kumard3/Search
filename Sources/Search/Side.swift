@@ -654,6 +654,7 @@ struct SideBar: View {
         .overlay {
             if prefs.arcLook, let page = prefs.library {
                 LibraryView(browser: browser, prefs: prefs, page: page)
+                    .transition(.move(edge: .leading))
             }
         }
         .onHover { inColumn = $0 }

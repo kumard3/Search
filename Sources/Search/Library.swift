@@ -146,6 +146,13 @@ private struct KeepRow: View {
     }()
 }
 
+extension Browser {
+    func openLibrary(_ page: LibraryPage) {
+        prefs.libraryHover = false
+        withAnimation(Motion.glide) { prefs.library = page }
+    }
+}
+
 struct LibraryDoor: View {
     @ObservedObject var prefs: Preferences
     @State private var hovering = false
@@ -153,7 +160,7 @@ struct LibraryDoor: View {
     var body: some View {
         Button {
             prefs.libraryHover = false
-            prefs.library = .downloads
+            withAnimation(Motion.glide) { prefs.library = prefs.libraryLast }
         } label: {
             Image(systemName: "archivebox")
                 .font(.system(size: 12))
@@ -252,7 +259,7 @@ struct LibraryView: View {
             }
             Spacer(minLength: 0)
             HStack {
-                Button { prefs.library = nil } label: {
+                Button { withAnimation(Motion.glide) { prefs.library = nil } } label: {
                     Image(systemName: "arrow.left")
                         .font(.system(size: 13))
                         .foregroundStyle(ArcLook.glyph)
