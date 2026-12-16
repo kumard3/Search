@@ -15,7 +15,9 @@ final class SleepPaceTests: XCTestCase {
     }
 
     @MainActor func testAgentTabSleepsAfterTwoMinutesButBenchTabStaysAwake() {
-        let browser = Browser()
+        TestWorld.enter()
+        let browser = Browser(record: WindowRecord())
+        defer { browser.closeAll() }
         let tab = Tab(bench: true)
         tab.setAddressOptimistically(URL(string: "https://example.test")!)
         _ = tab.web

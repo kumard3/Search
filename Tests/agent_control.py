@@ -813,6 +813,7 @@ def main():
         sv.cmd({"do": "space", "action": "new", "name": "Errands"}); time.sleep(0.5)
         sv.cmd({"do": "space", "action": "go", "index": 1}); time.sleep(1)
         first = sv.cmd({"do": "space"}).get("current")
+        before = sv.cmd({"do": "windows"})
         t.ok("space: the first space on screen before", first != "Errands", first)
         s = Client("spaces", flags=["--space", "errands"]); clients.append(s)
         n = s.send("tools/call", {"name": "open_tab", "arguments": {"url": f"{BASE}/form"}})
@@ -821,8 +822,16 @@ def main():
         t.ok("space: nothing moves while asking", sv.cmd({"do": "space"}).get("current") == first)
         agents("allow")
         opened, err = said("open_tab", {}, s.answer(n))
-        t.ok("space: allowed, it goes there and its tab opens there", not err and opened["url"].endswith("/form")
-             and sv.cmd({"do": "space"}).get("current") == "Errands", opened)
+        after = sv.cmd({"do": "windows"})
+        target = next((w for w in after["windows"] if w["space"] == "Errands"), {})
+        t.ok("space: allowed, its tab opens in the requested space", not err and opened["url"] == f"{BASE}/form"
+             and opened["url"] in target.get("tabs", []), (opened, target))
+        t.ok("space: the target window stays unordered and the current space stays on screen",
+             target.get("shown") is False and sv.cmd({"do": "space"}).get("current") == first, after)
+        t.ok("space: the frontmost app, key window and front browser are unchanged",
+             all(before[k] == after[k] for k in ("frontmostPID", "keyWindow"))
+             and {w["n"] for w in before["windows"] if w["front"]} == {w["n"] for w in after["windows"] if w["front"]},
+             (before, after))
         s.close()
         t.ok("space: let go", until(lambda: agents().get("connected") is False), agents())
         sv.cmd({"do": "space", "action": "go", "index": 1}); time.sleep(1)
