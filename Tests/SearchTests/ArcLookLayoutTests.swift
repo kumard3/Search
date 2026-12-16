@@ -16,14 +16,13 @@ final class ArcLookLayoutTests: XCTestCase {
         NSApp.setActivationPolicy(.prohibited)
         defer { NSApp.setActivationPolicy(policy) }
         let prefs = Shared.prefs
-        let before = (prefs.sidebar, prefs.arcLook, prefs.sideWidth, prefs.toolbar, prefs.hidesNewTabRow, prefs.splitView)
-        defer { (prefs.sidebar, prefs.arcLook, prefs.sideWidth, prefs.toolbar, prefs.hidesNewTabRow, prefs.splitView) = before }
+        let before = (prefs.sidebar, prefs.arcLook, prefs.sideWidth, prefs.hidesNewTabRow, prefs.splitView)
+        defer { (prefs.sidebar, prefs.arcLook, prefs.sideWidth, prefs.hidesNewTabRow, prefs.splitView) = before }
         Session.write(now: true, space: Space.firstID, Session.Shape(tabs: [], active: 0))
         let browser = Browser(record: WindowRecord())
         defer { browser.closeAll() }
         prefs.sidebar = true
         prefs.arcLook = true
-        prefs.toolbar = false
         prefs.hidesNewTabRow = false
         prefs.splitView = false
         browser.tabs.last?.restore(url: URL(string: "https://example.com/")!, title: "example")
