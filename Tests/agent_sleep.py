@@ -64,9 +64,10 @@ def main():
         assert pid > 0, before
         resident = rss(pid)
 
-        time.sleep(max(0, since + 115 - time.monotonic()))
+        time.sleep(max(0, since + 110 - time.monotonic()))
         read, err = a.tool("read_page", page=active["page"])
         t.ok("the agent can use a different tab before the idle deadline", not err, read)
+        time.sleep(max(0, since + 115 - time.monotonic()))
         t.ok("an agent tab is still awake before 120 seconds", not tabs()[idle["url"]]["asleep"])
         t.ok("the idle tab sleeps while the bench and recently used tabs stay awake",
              ac.until(lambda: tabs()[idle["url"]]["asleep"], within=20)

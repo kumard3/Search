@@ -885,7 +885,7 @@ final class AgentControl: ObservableObject {
                     answer(AgentRefusal(code: "no_answer", message: "No answer within \(Int(patience)) s").said)
                 }
             }
-            self.run(verb, request, in: session, answer)
+            self.run(verb, request, in: session, waiting: { !answered }, answer)
         }
     }
 
@@ -1176,7 +1176,8 @@ final class AgentControl: ObservableObject {
         // "Always allow" is for a program, not a profile: a space of another
         // profile than the window's, or one that isn't there, is asked.
         let sameProfile = session.askedFor == nil || session.wanted.map { $0.profileID == session.browser?.profileID } == true
-        guard sameProfile, let entry = AgentTrust.match(client: session.client, launcher: session.launcher, passed: passed,
+        guard sameProfile, Self.reachable(session),
+              let entry = AgentTrust.match(client: session.client, launcher: session.launcher, passed: passed,
                                            among: trust.remembered) else {
             if !trust.requirements(for: session.client).isEmpty {
                 let why = sameProfile ? "what started it didn't pass" : "it asked for a space of another profile"
@@ -1362,7 +1363,8 @@ final class AgentControl: ObservableObject {
     private static let tabLimit = AgentRefusal(code: "tab_limit", message: "The live agent tabs are in use",
                                                hint: "Wait for another request to finish or close one of your tabs.")
 
-    private func run(_ verb: String, _ request: [String: Any], in session: AgentSession, _ answer: @escaping ([String: Any]) -> Void) {
+    private func run(_ verb: String, _ request: [String: Any], in session: AgentSession,
+                     waiting: @escaping () -> Bool, _ answer: @escaping ([String: Any]) -> Void) {
         func refuse(_ refusal: AgentRefusal) { answer(refusal.said) }
         if verb == "hello" {
             session.greeted = true
@@ -1486,11 +1488,12 @@ final class AgentControl: ObservableObject {
             guard tab.wake() else { return refuse(Self.tabLimit) }
             PageRoom.shared.house(tab)
             settle(tab, session, timeout: 20, after: document) { out in
+                guard waiting() else { return }
                 guard self.live(session) else { return refuse(AgentRefusal(code: "stopped", message: "Stopped in Search")) }
                 guard out["timeout"] == nil else {
                     return refuse(AgentRefusal(code: "timeout", message: "The tab did not finish waking"))
                 }
-                self.run(verb, request, in: session, answer)
+                self.run(verb, request, in: session, waiting: waiting, answer)
             }
         } catch let refusal as AgentRefusal {
             refuse(refusal)
@@ -1522,7 +1525,7 @@ final class AgentControl: ObservableObject {
             throw AgentRefusal(code: "not_yours", message: "That tab is the person's own: it can be read, never used",
                                hint: "Open the address in a tab of your own with open_tab.")
         default:
-            if session.pages[handle] != nil { session.forget(handle) }
+            if let id = session.pages[handle], !browser.parkedTabs.contains(where: { $0.id == id }) { session.forget(handle) }
             throw AgentRefusal(code: "stale_page", message: "No page \(handle.isEmpty ? "given" : "“\(handle)”")", hint: "Use list_tabs or open_tab.")
         }
     }
@@ -1767,7 +1770,7 @@ final class AgentControl: ObservableObject {
     }
 
     private func tabs(_ session: AgentSession, _ browser: Browser, _ answer: @escaping ([String: Any]) -> Void) {
-        let live = Set(browser.tabs.map(\.id))
+        let live = Set((browser.tabs + browser.parkedTabs).map(\.id))
         for (handle, id) in session.pages where !live.contains(id) { session.forget(handle) }
         session.own.formIntersection(live)
         let shown = browser.tabs.filter { tab in
