@@ -17,7 +17,7 @@ final class Lights: NSObject {
     /// Where the close button's centre goes, from the window's top-left: where
     /// a unified toolbar put it, which Metrics.lights and sideLights are
     /// measured from. Down the strip's middle, however tall it is.
-    static var centre: CGPoint { CGPoint(x: 26, y: Metrics.strip / 2) }
+    static var centre: CGPoint { CGPoint(x: Shared.prefs.arcLook && Shared.prefs.sidebar ? 15 : 26, y: Metrics.strip / 2) }
 
     /// Hovering over any button or the gaps between them lights the group.
     static func hoverRect(_ frames: [CGRect]) -> CGRect? {
@@ -171,7 +171,8 @@ final class Lights: NSObject {
             return NSPoint(x: centreX(window) - size.width / 2,
                            y: bar.bounds.height - (Lights.stackTop + CGFloat(index) * spacing) - size.height / 2)
         }
-        return NSPoint(x: centreX(window) - size.width / 2 + CGFloat(index) * spacing,
+        let pitch = Shared.prefs.arcLook && Shared.prefs.sidebar ? 18 : spacing
+        return NSPoint(x: centreX(window) - size.width / 2 + CGFloat(index) * pitch,
                        y: bar.bounds.height - Lights.centre.y - size.height / 2)
     }
 

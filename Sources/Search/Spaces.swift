@@ -1743,6 +1743,7 @@ private struct SpaceButton: View {
             if let emoji = space.emoji {
                 Text(emoji)
                     .font(.system(size: 12))
+                    .compositingGroup()
                     .saturation(current || hovering ? 1 : 0)
                     .opacity(current || hovering ? 1 : 0.35)
             } else {

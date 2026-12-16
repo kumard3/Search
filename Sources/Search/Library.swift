@@ -162,7 +162,7 @@ struct LibraryDoor: View {
             prefs.libraryHover = false
             withAnimation(Motion.glide) { prefs.library = prefs.libraryLast }
         } label: {
-            Image(systemName: "archivebox")
+            Image(systemName: "archivebox.fill")
                 .font(.system(size: 12))
                 .foregroundStyle(hovering ? ArcLook.ink : ArcLook.glyph)
                 .frame(width: 21, height: 21)

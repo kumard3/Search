@@ -38,7 +38,7 @@ enum ArcLook {
     static let field = hex(0x262536)
     static let placeholder = hex(0x686873)
     static let host = hex(0xA9A9AF)
-    static let glyph = hex(0xA7A6AD)
+    static let glyph = hex(0x9F9DA4)
     static let tile = hex(0x272636)
     static let tileHover = hex(0x2F2E3F)
     static let live = hex(0x3E3D4C)
@@ -4019,7 +4019,7 @@ struct SpaceHeading: View {
                     .rotationEffect(.degrees(folded ? 0 : 90))
                     .frame(width: 10)
             }
-            if arc && (space.emoji == nil || folds && hovering) {
+            if arc {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(ArcLook.muted)
@@ -4122,7 +4122,7 @@ struct Door: View {
             }
         } label: {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: arc ? 13 : 11, weight: arc ? .regular : .medium))
                 // At rest in the ground's own grey, as a tab's title is: the
                 // plain ground's Palette.muted, but black or white let
                 // through, so it stands off whatever it lies on. An opaque

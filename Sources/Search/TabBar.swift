@@ -870,8 +870,8 @@ struct Helm: View {
             // Nowhere to go and nothing to reload: the doors stay in place,
             // greyed, so the row doesn't shift when a tab arrives.
             Helm.stack(vertical, spread: spread) {
-                if !browser.prefs.hidesBack { Door(icon: "chevron.left") {} }
-                if !browser.prefs.hidesForward { Door(icon: "chevron.right") {} }
+                if !browser.prefs.hidesBack { Door(icon: browser.prefs.arcLook ? "arrow.left" : "chevron.left") {} }
+                if !browser.prefs.hidesForward { Door(icon: browser.prefs.arcLook ? "arrow.right" : "chevron.right") {} }
                 if !browser.prefs.hidesReload { Door(icon: "arrow.clockwise") {} }
             }
             .opacity(Helm.dimmed)
@@ -907,7 +907,7 @@ struct Helm: View {
             Helm.stack(vertical, spread: spread) {
                 // Each can be hidden in Settings › Appearance (idea 815).
                 if !browser.prefs.hidesBack {
-                    Door(icon: "chevron.left", help: "Back", shortcut: "tabs.back", held: { Rewind.menu(tab, back: true, in: browser) }) {
+                    Door(icon: browser.prefs.arcLook ? "arrow.left" : "chevron.left", help: "Back", shortcut: "tabs.back", held: { Rewind.menu(tab, back: true, in: browser) }) {
                         front()
                         browser.backClick(from: tab)
                     }
@@ -923,7 +923,7 @@ struct Helm: View {
                     .opacity(back ? 1 : Helm.dimmed)
                 }
                 if !browser.prefs.hidesForward {
-                    Door(icon: "chevron.right", help: "Forward", shortcut: "tabs.forward", held: { Rewind.menu(tab, back: false, in: browser) }) {
+                    Door(icon: browser.prefs.arcLook ? "arrow.right" : "chevron.right", help: "Forward", shortcut: "tabs.forward", held: { Rewind.menu(tab, back: false, in: browser) }) {
                         front()
                         browser.forwardClick(from: tab)
                     }
