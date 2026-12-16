@@ -295,6 +295,8 @@ struct Command: Identifiable {
         // the menus read as a different character on many keyboards.
         Command("view.capture", "Capture…", .view, nil) { $0.toggleSnap() },
         Command("view.captureFull", "Capture Full Page", .view, nil) { $0.captureFullPage() },
+        Command("view.network", "Show Network Inspector", .view, nil) { $0.showWebNetwork() },
+        Command("view.clearCookies", "Clear Cookies and Refresh", .view, nil) { $0.clearCookiesAndRefresh() },
         Command("view.source", "View Source", .view, KeyCombo("u", option: true)) { $0.viewSource() },
         Command("view.hide", "Hide Elements…", .view, KeyCombo("h", shift: true)) { $0.toggleHiding() },
         Command("view.hidden", "Hidden on This Site…", .view, KeyCombo("u", shift: true)) { $0.reviewing.toggle() },

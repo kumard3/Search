@@ -37,6 +37,24 @@ extension Browser {
         }
     }
 
+    func showWebNetwork() {
+        guard let inspector = inspector() else { return }
+        if !asks(inspector, "isVisible") { send(inspector, "show") }
+        watch(inspector, tries: 12)
+        openNetworkTab(inspector, tries: 12)
+    }
+
+    private func openNetworkTab(_ inspector: NSObject, tries: Int) {
+        let retry = { [weak self] in
+            guard tries > 1 else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self?.openNetworkTab(inspector, tries: tries - 1) }
+        }
+        guard let page = inspectorPage(inspector) else { return retry() }
+        page.evaluateJavaScript("typeof WI !== 'undefined' && !!WI.showNetworkTab && (WI.showNetworkTab(), true)") { done, _ in
+            if done as? Bool != true { retry() }
+        }
+    }
+
     /// ⌥⌘J: the inspector, at its console.
     func showConsole() {
         if DevToolsPackages.shared.take("console", in: self) { return }

@@ -126,6 +126,25 @@ extension Browser {
         }
     }
 
+    func clearCookiesAndRefresh() {
+        guard let tab = active, tab.isWeb, let web = tab.built, let host = tab.pageAddress?.host() else { return }
+        let store = web.configuration.websiteDataStore.httpCookieStore
+        store.getAllCookies { cookies in
+            let mine = cookies.filter { Browser.cookie($0.domain, covers: host) }
+            let group = DispatchGroup()
+            for cookie in mine {
+                group.enter()
+                store.delete(cookie) { group.leave() }
+            }
+            group.notify(queue: .main) { tab.reload(fromOrigin: true) }
+        }
+    }
+
+    nonisolated static func cookie(_ domain: String, covers host: String) -> Bool {
+        let bare = domain.hasPrefix(".") ? String(domain.dropFirst()) : domain
+        return host == bare || host.hasSuffix("." + bare)
+    }
+
     func captureFullPage() {
         guard let tab = active else { return }
         tab.web.evaluateJavaScript("[document.documentElement.scrollWidth, document.documentElement.scrollHeight]") { [weak self] value, _ in
@@ -211,8 +230,11 @@ struct DevBar: View {
             Spacer(minLength: 8)
             arcTool("link", "Copy Address") { browser.copyAddress(of: tab) }
             arcTool("camera", "Capture…") { browser.toggleSnap() }
+            arcTool("rectangle.expand.vertical", "Capture Full Page") { browser.captureFullPage() }
+            arcTool("trash.slash", "Clear Cookies and Refresh") { browser.clearCookiesAndRefresh() }
             arcTool("terminal", "JavaScript Console") { browser.showConsole() }
-            arcTool("network", "Web Inspector") { browser.toggleWebInspector() }
+            arcTool("chevron.left.forwardslash.chevron.right", "Web Inspector") { browser.toggleWebInspector() }
+            arcTool("network", "Network Inspector") { browser.showWebNetwork() }
             arcTool("scope", "Inspect Element") { browser.inspectElement() }
             if prefs.splitView { arcTool("rectangle.split.2x1", "Split Current Page") { browser.splitKey() } }
             arcTool("xmark", "Turn Off Developer Mode for This Site") { mode.set(false, for: url, shy: tab.shy) }

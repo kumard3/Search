@@ -76,4 +76,11 @@ final class ArcLookTests: XCTestCase {
         prefs.arcLook = false
         XCTAssertEqual(prefs.libraryExtra, 0)
     }
+
+    func testCookieDomainCoversHost() {
+        XCTAssertTrue(Browser.cookie(".github.com", covers: "gist.github.com"))
+        XCTAssertTrue(Browser.cookie("github.com", covers: "github.com"))
+        XCTAssertFalse(Browser.cookie("hub.com", covers: "github.com"))
+        XCTAssertFalse(Browser.cookie("api.github.com", covers: "github.com"))
+    }
 }
