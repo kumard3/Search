@@ -1300,6 +1300,7 @@ struct SettingsPanel: View {
         case "spaces.plus": Switch(on: $prefs.spacePlus)
         case "spaces.heading": Switch(on: $prefs.spaceHeading)
         case "spaces.foldPins": Switch(on: $prefs.foldPins)
+        case "spaces.arcLook": Switch(on: $prefs.arcLook)
         case "spaces.wrap": Switch(on: $prefs.wrapSpaces)
         case "spaces.spread": Switch(on: $prefs.spreadDoor)
         case "spaces.spreadPages": Switch(on: $prefs.spreadPages)

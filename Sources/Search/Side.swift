@@ -1,5 +1,51 @@
 import SwiftUI
 
+enum ArcLook {
+    static func hex(_ value: UInt32) -> Color {
+        Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
+    }
+
+    static let row: CGFloat = 33.7
+    static let title: CGFloat = 13
+    static let mark: CGFloat = 16
+    static let inset: CGFloat = 5
+    static let lead: CGFloat = 8
+    static let pill: CGFloat = 31
+    static let radius: CGFloat = 10.5
+    static let tileHeight: CGFloat = 40
+    static let tileGap: CGFloat = 7.5
+    static let pitch: CGFloat = 19
+
+    static let ground = LinearGradient(stops: [.init(color: hex(0x0E0E1F), location: 0), .init(color: hex(0x100E1F), location: 0.5),
+                                               .init(color: hex(0x140D1F), location: 1)], startPoint: .top, endPoint: .bottom)
+    static let field = hex(0x262536)
+    static let placeholder = hex(0x686873)
+    static let host = hex(0xA9A9AF)
+    static let glyph = hex(0xA7A6AD)
+    static let tile = hex(0x272636)
+    static let tileHover = hex(0x2F2E3F)
+    static let live = hex(0x3E3D4C)
+    static let ink = hex(0xDEDFFD)
+    static let muted = hex(0x7E7C84)
+    static let line = hex(0x323241)
+    static let clear = hex(0x585763)
+    static let dot = hex(0x3C3847)
+
+    static func columns(_ count: Int) -> Int {
+        let rows = (count + 3) / 4
+        return rows == 0 ? 1 : (count + rows - 1) / rows
+    }
+
+    static func cells(_ count: Int, room: CGFloat) -> [CGRect] {
+        let columns = columns(count)
+        let width = max(20, (room - CGFloat(columns - 1) * tileGap) / CGFloat(columns))
+        return (0..<count).map { index in
+            CGRect(x: CGFloat(index % columns) * (width + tileGap), y: CGFloat(index / columns) * (tileHeight + tileGap),
+                   width: width, height: tileHeight)
+        }
+    }
+}
+
 /// The column's and the side panel's widths while an edge of theirs is held,
 /// for the page beside them: it follows the pointer from here, and the
 /// settings are written once, when the edge is let go. Each window has its
@@ -143,7 +189,7 @@ struct SideBar: View {
     private var titled: Bool { prefs.iconsOpened }
     /// The room the squares and the bookmarks keep their places in while the
     /// titles are open: the icons' own, so nothing moves down the column.
-    private var laidRoom: CGFloat { (titled ? Metrics.iconColumn : width) - 20 }
+    private var laidRoom: CGFloat { (titled ? Metrics.iconColumn : width) - (prefs.arcLook ? 2 * ArcLook.inset : 20) }
     /// The strip the column narrows to (Preferences.narrowStrip): icons
     /// only without back, forward and reload unless Settings asks for them
     /// (stripHelm), and its edge still there to pull it back out.
@@ -304,7 +350,7 @@ struct SideBar: View {
     /// button (Metrics.sideLightsLeast): narrower, it goes, as Safari's does,
     /// and ⌘S and the column's menu still fold the column.
     @MainActor static func folds(_ prefs: Preferences, width: CGFloat, lightsAway: Bool) -> Bool {
-        guard prefs.foldButton else { return false }
+        guard prefs.foldButton || prefs.arcLook else { return false }
         let room = width - 20 - rowHelmDoors(width, lightsAway: lightsAway, prefs: prefs) - foldDoor(true)
         // In full screen the lights are gone: the fold door and the three
         // doors share the row alone, and at the least width the three fill
@@ -392,8 +438,9 @@ struct SideBar: View {
                         // Gone up to the row above the page, with the address,
                         // or down to its own row under the lights: it fades
                         // between the two as the rows move.
-                        if !prefs.toolbar, !helmBelow { Helm(browser: browser, spread: spreadUp).transition(.opacity) }
-                        if !spreadUp { Spacer(minLength: 0) }
+                        if prefs.arcLook { Spacer(minLength: 0) }
+                        if !prefs.toolbar, !helmBelow { Helm(browser: browser, spread: spreadUp).padding(.trailing, prefs.arcLook ? ArcLook.lead : 0).transition(.opacity) }
+                        if !spreadUp, !prefs.arcLook { Spacer(minLength: 0) }
                     }
                     .frame(height: Metrics.strip)
                     // The fold door coming and going, and the room the lights
@@ -436,12 +483,12 @@ struct SideBar: View {
                     }
                     // The page's address, when it is to be in sight here and
                     // not above the page (Toolbar).
-                    if prefs.addressLine && !prefs.toolbar {
+                    if (prefs.addressLine || prefs.arcLook) && !prefs.toolbar {
                         let atAddress = prefs.extensionsAtAddressShown
-                        AddressLine(browser: browser, height: prefs.sideRow, towardsWindow: false,
+                        AddressLine(browser: browser, height: prefs.arcLook ? ArcLook.pill : prefs.sideRow, towardsWindow: false,
                                     trailing: atAddress ? AnyView(ExtensionsAtAddress(browser: browser, width: width - 20,
                                                                                      beside: true, shown: inColumn || onEdge || browser.folded)) : nil)
-                            .padding(.bottom, 6)
+                            .padding(.bottom, prefs.arcLook ? ArcLook.tileGap : 6)
                             // Its suggestions hang over the rows below.
                             .zIndex(1)
                         if atAddress {
@@ -459,7 +506,7 @@ struct SideBar: View {
 
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, prefs.arcLook ? ArcLook.inset : 10)
             // Back, forward and reload going down under the lights or back
             // up beside them as the edge passes 176, and the rows moving down
             // with them: on the column's own glide, so a drag across the
@@ -570,6 +617,7 @@ struct SideBar: View {
             drawnUp = nil
         }
         .environment(\.greys, greys)
+        .environment(\.colorScheme, prefs.arcLook ? .dark : colourScheme)
         .frame(width: width)
         .frame(maxHeight: .infinity)
         .onHover { inColumn = $0 }
@@ -619,6 +667,7 @@ struct SideBar: View {
                 // column stays opaque and folded out over the page it brings
                 // the same wash along. On glass the glass wears it.
                 if browser.columnGround { SpaceWash(look: browser.folded ? browser.wash : browser.chromeWash, mix: browser.washMix) }
+                if prefs.arcLook { ArcLook.ground }
                 if prefs.splitView {
                     SplitDropZone(browser: browser, tab: nil, kind: .strip)
                 }
@@ -901,7 +950,7 @@ struct SideBar: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if !browser.squarePins.isEmpty || ghostSquare != nil {
                         pinned
-                            .padding(.bottom, 10)
+                            .padding(.bottom, prefs.arcLook ? 16 : 10)
                             // A square carried down over the rows passes
                             // over them, not under.
                             .zIndex(carriedPin ? 1 : 0)
@@ -1315,7 +1364,7 @@ struct SideBar: View {
                 .padding(.leading, group != nil && !icons ? 14 : 0)
                 .padding(.trailing, group.map(groupRowInset) ?? 0)
         case .keep:
-            KeepLine(clears: false) {}
+            KeepLine(clears: false, arc: prefs.arcLook) {}
         case .newTab:
             newTab
         case .newTabOnTop:
@@ -1328,7 +1377,7 @@ struct SideBar: View {
     /// frame late, and for one frame the whole column would drag the window.
     private var rowsEnd: CGFloat {
         let pins = browser.squarePins.count
-        let pinBlock = pins == 0 ? 0 : (pinCells(pins).map(\.maxY).max() ?? 0) + 10
+        let pinBlock = pins == 0 ? 0 : (pinCells(pins).map(\.maxY).max() ?? 0) + (prefs.arcLook ? 16 : 10)
         return top + (prefs.extensionsAtAddressShown ? extensionRows : 0) + pinBlock + marksHeight + rowsHeight
     }
 
@@ -1401,7 +1450,7 @@ struct SideBar: View {
     }
 
     private func spaceHeading(_ space: Space) -> SpaceHeading {
-        SpaceHeading(space: space, size: prefs.sideTitle, folds: prefs.foldPins,
+        SpaceHeading(space: space, size: prefs.sideTitle, arc: prefs.arcLook, folds: prefs.foldPins,
                      folded: browser.pinsFolded(in: space.id)) {
             withAnimation(Motion.settle) { browser.togglePinsFolded(in: space.id) }
         }
@@ -1564,7 +1613,8 @@ struct SideBar: View {
         // Opened from icons, the squares keep the icons' cells: their names
         // are drawn beside them (pinned), not in a wider grid that would
         // move every row under them.
-        SideBar.pinCells(count, room: laidRoom, square: prefs.pinSquare, wide: prefs.pinSize.wide)
+        prefs.arcLook ? ArcLook.cells(count, room: laidRoom)
+            : SideBar.pinCells(count, room: laidRoom, square: prefs.pinSquare, wide: prefs.pinSize.wide)
     }
 
     private func listedGridHeight(_ count: Int) -> CGFloat { listedCells(count).map(\.maxY).max() ?? 0 }
@@ -1572,7 +1622,8 @@ struct SideBar: View {
     /// The space's own pins as squares: a little shorter; several rows share
     /// one size (short last row left-aligned).
     private func listedCells(_ count: Int) -> [CGRect] {
-        SideBar.pinCells(count, room: laidRoom, square: SideBar.listedSquare(prefs.pinSquare), uniform: true)
+        prefs.arcLook ? ArcLook.cells(count, room: laidRoom)
+            : SideBar.pinCells(count, room: laidRoom, square: SideBar.listedSquare(prefs.pinSquare), uniform: true)
     }
 
     static func listedSquare(_ square: CGFloat) -> CGFloat { (square * 0.8).rounded() }
@@ -2167,7 +2218,7 @@ struct SideBar: View {
         case .group(let group, let members, let ghost):
             groupBlock(group, members: members, ghost: ghost)
         case .keep:
-            KeepLine(clears: !plan.steps.isEmpty) { browser.clearTabs() }
+            KeepLine(clears: !plan.steps.isEmpty, arc: prefs.arcLook) { browser.clearTabs() }
         case .newTab:
             newTabButton
         case .ghost(let carried):
@@ -2601,7 +2652,7 @@ struct SideBar: View {
             if icons {
                 Quiet(icon: "plus", title: "", height: rowHeight, size: prefs.sideTitle, centred: true) { browser.launch() }
             } else {
-                Quiet(icon: "plus", title: "New tab", height: rowHeight, size: prefs.sideTitle) { browser.launch() }
+                Quiet(icon: "plus", title: prefs.arcLook ? "New Tab" : "New tab", arc: prefs.arcLook, height: rowHeight, size: prefs.sideTitle) { browser.launch() }
             }
         }
         // Opened over the page from the icons, the plus stays in their
@@ -2699,6 +2750,26 @@ private struct SideFoot: View {
                 SpaceButtons(browser: browser)
                 if !prefs.toolbar { ExtensionSlot(browser: browser, edge: .bottom, room: prefs.extensionsAtAddressShown ? 0 : room, puzzle: !prefs.hidesExtensionsDoor, live: live) }
             }
+        } else if prefs.arcLook {
+            HStack(spacing: 0) {
+                Button { browser.archiving = true } label: {
+                    Image(systemName: "archivebox")
+                        .font(.system(size: 14))
+                        .foregroundStyle(ArcLook.glyph)
+                        .frame(width: 28, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Archived Tabs")
+                FetchDoor(browser: browser, gauge: gauge, arrowEdge: prefs.sidePosition == .right ? .leading : .trailing, live: live)
+                Spacer(minLength: 0)
+                SpaceButtons(browser: browser, squeezes: true, plus: false)
+                Spacer(minLength: 0)
+                NewSpaceButton(browser: browser, squeezes: true)
+            }
+            .frame(width: max(0, width - 2 * ArcLook.inset))
+            .padding(.horizontal, ArcLook.inset)
+            .padding(.bottom, 10)
         } else {
             HStack(spacing: 2) {
                 // Every space side by side: pinned to the foot's first
@@ -3058,7 +3129,7 @@ private struct PinSquare: View, Equatable {
     /// editing): its letter is never changed there.
     @Environment(\.inSpaceMap) private var inMap
     @Environment(\.liquidTabs) private var liquid
-    @Environment(\.pinCorner) private var corner
+    @Environment(\.pinCorner) private var cornerRatio
     @Environment(\.pinBare) private var bare
     let browser: Browser
     @ObservedObject var prefs: Preferences
@@ -3119,6 +3190,11 @@ private struct PinSquare: View, Equatable {
     /// stays put — so the glyph sits at its usual size, centred, rather than
     /// stretching to chase the width.
     private var scale: CGFloat { min(width, height) }
+    private var corner: CGFloat { prefs.arcLook ? ArcLook.radius / scale : cornerRatio }
+    private var markSize: CGFloat { prefs.arcLook ? ArcLook.mark : scale * 16 / 34 }
+    private var restGround: Color { prefs.arcLook ? ArcLook.tile : greys.tile }
+    private var liftedGround: Color { prefs.arcLook ? ArcLook.live : greys.wash }
+    private var hoverGround: Color { prefs.arcLook ? ArcLook.tileHover : greys.tileHover }
 
     /// Pinned squares in colour, in the column with titles only (#1867):
     /// the column of icons keeps its usual squares.
@@ -3126,7 +3202,7 @@ private struct PinSquare: View, Equatable {
 
     /// With Pinned squares in colour, the live square takes the window's
     /// ground, as in Arc, so its icon and border stand out.
-    private var liveGround: Color { colours ? Palette.ground : greys.pinLive }
+    private var liveGround: Color { prefs.arcLook ? ArcLook.live : colours ? Palette.ground : greys.pinLive }
 
     /// Under a pane of Liquid Glass the live square leaves its grey out;
     /// in colour it keeps its own ground and border (LiquidTab.glassOnPin).
@@ -3135,7 +3211,7 @@ private struct PinSquare: View, Equatable {
     /// The square's grey, as `background` paints it: the unread badge's ring.
     /// Bare (the space's own): clear at rest, so only the icon shows.
     private var squareGround: Color {
-        live ? liveGround : selected ? greys.wash : hovering ? greys.tileHover : (bare ? .clear : greys.tile)
+        live ? liveGround : selected ? liftedGround : hovering ? hoverGround : (bare ? .clear : restGround)
     }
 
     /// The pin's letter: full ink with High contrast text, otherwise the
@@ -3176,7 +3252,7 @@ private struct PinSquare: View, Equatable {
                 // Its page on the way, as a row's ring says.
                 Ring(size: scale * 11 / 34)
             } else if prefs.glyph == .icons, let icon = tab.icon {
-                Mark(icon: icon, letter: tab.pin ?? "", size: scale * 16 / 34, dim: dimmed,
+                Mark(icon: icon, letter: tab.pin ?? "", size: markSize, dim: dimmed,
                      contrast: prefs.highContrastText, backdrop: true)
             } else {
                 Text(tab.pin ?? "")
@@ -3184,8 +3260,8 @@ private struct PinSquare: View, Equatable {
                     .foregroundStyle(pinLetter.opacity(dimmed ? 0.45 : 1))
             }
         }
-        .frame(width: pair == nil ? scale * 16 / 34 : min(width - 6, scale * 30 / 34),
-               height: pair == nil ? scale * 16 / 34 : scale * 24 / 34)
+        .frame(width: pair == nil ? markSize : min(width - 6, scale * 30 / 34),
+               height: pair == nil ? markSize : scale * 24 / 34)
         .modifier(SleepMoon(visible: tab.showsSleepMoon && !inMap && !lettering && shortcutNumbers[tab.id] == nil,
                             size: scale * 11 / 34))
         // What its page counts as waiting, as a row's title would have said
@@ -3214,8 +3290,8 @@ private struct PinSquare: View, Equatable {
                         .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: glass ? tab.id : nil))
                 } else {
                     RoundedRectangle(cornerRadius: scale * corner, style: .continuous)
-                        .fill(selected ? greys.wash :
-                              hovering ? greys.tileHover : (bare ? Color.clear : greys.tile))
+                        .fill(selected ? liftedGround :
+                              hovering ? hoverGround : (bare ? Color.clear : restGround))
                         // A pin whose site is kept awake, holding its page
                         // behind another tab: a thin ring of its icon's
                         // colours, on its own grey, where the one you're on
@@ -3491,7 +3567,7 @@ private struct SideRow: View, Equatable {
         prefs.glyph == .icons && tab.icon?.isTemplate == false ? tab.icon : nil
     }
     /// The mark's size, shared by the mark and the ring round it.
-    private var markSize: CGFloat { prefs.roomyTabs ? 17 : 15 }
+    private var markSize: CGFloat { prefs.arcLook ? ArcLook.mark : prefs.roomyTabs ? 17 : 15 }
 
     var body: some View {
         if compact {
@@ -3598,7 +3674,7 @@ private struct SideRow: View, Equatable {
             // from the right edge than the icon is from the left, and a long
             // title's ellipsis further still (idea 1032).
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 10)
+            .padding(.leading, prefs.arcLook ? ArcLook.lead : 10)
             .padding(.trailing, status || peeking ? 0 : 10)
             .frame(height: prefs.sideRow)
             .contentShape(Rectangle())
@@ -3679,7 +3755,7 @@ private struct SideRow: View, Equatable {
         .animation(Motion.quick, value: tab.blockedPopups.isEmpty)
         .animation(Motion.quick, value: tab.translation == nil)
         .animation(Motion.quick, value: peeking)
-        .background { ground.animation(Motion.quick, value: live) }
+        .background { ground.padding(.vertical, prefs.arcLook ? (ArcLook.row - ArcLook.pill) / 2 : 0).animation(Motion.quick, value: live) }
         .overlay {
             if selected {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -3736,7 +3812,7 @@ private struct SideRow: View, Equatable {
             ZStack(alignment: .leading) {
                 // Under a pane of Liquid Glass, the glass is its ground.
                 // On Bold, the tab in front a card of the page's ground, as Arc's.
-                Rectangle().fill(liquid ? Color.clear : greys.bold ? Palette.ground : greys.wash)
+                Rectangle().fill(liquid ? Color.clear : prefs.arcLook ? ArcLook.live : greys.bold ? Palette.ground : greys.wash)
                 if prefs.showsReading {
                     GeometryReader { geo in
                         ReadingFill(meter: tab.meter, width: geo.size.width)
@@ -3752,15 +3828,15 @@ private struct SideRow: View, Equatable {
                 // Increase contrast on: an edge of ink (the glass is its own).
                 if !liquid { LiveContrastEdge(radius: 9) }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: prefs.arcLook ? ArcLook.radius : 9, style: .continuous))
             .shadow(color: .black.opacity(greys.bold && !liquid ? 0.12 : 0), radius: 2, y: 1)
             .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: tab.id, reading: prefs.showsReading))
         } else if selected {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(greys.wash)
         } else if hovering {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(greys.hover)
+            RoundedRectangle(cornerRadius: prefs.arcLook ? ArcLook.radius : 9, style: .continuous)
+                .fill(prefs.arcLook ? ArcLook.live.opacity(0.5) : greys.hover)
         }
     }
 
@@ -3768,6 +3844,7 @@ private struct SideRow: View, Equatable {
     /// as a fade of its own (TitleAtRest.dim), as a sleeping title does,
     /// since the ink changes at once under the pointer.
     private var ink: Color {
+        if prefs.arcLook { return ArcLook.ink }
         if live || prefs.highContrastText { return Palette.ink }
         return hovering ? Palette.ink.opacity(0.7) : greys.muted
     }
@@ -3780,6 +3857,7 @@ struct Quiet: View {
     @Environment(\.greys) private var greys
     let icon: String
     let title: String
+    var arc = false
     var height: CGFloat = 28
     var size: CGFloat = 12.5
     /// The icon alone, in the middle: the column of icons' new tab.
@@ -3793,21 +3871,21 @@ struct Quiet: View {
             HStack(spacing: 8) {
                 if centred { Spacer(minLength: 0) }
                 Image(systemName: icon)
-                    .font(.system(size: 10, weight: .medium))
-                    .frame(width: 15)
+                    .font(.system(size: arc ? 13 : 10, weight: arc ? .regular : .medium))
+                    .frame(width: arc ? ArcLook.mark : 15)
                 if !title.isEmpty {
                     Text(title)
                         .font(.system(size: size))
                 }
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(hovering ? Palette.ink.opacity(0.7) : greys.faint)
-            .padding(.leading, centred ? 0 : 10)
+            .foregroundStyle(arc ? ArcLook.muted : hovering ? Palette.ink.opacity(0.7) : greys.faint)
+            .padding(.leading, centred ? 0 : arc ? ArcLook.lead : 10)
             .frame(height: height)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(hovering ? greys.hover : .clear)
+                    .fill(hovering ? (arc ? ArcLook.live.opacity(0.5) : greys.hover) : .clear)
             )
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
@@ -3828,24 +3906,25 @@ struct KeepLine: View {
     @Environment(\.inSpaceMap) private var inMap
     /// Whether there is anything under it to clear.
     let clears: Bool
+    var arc = false
     let act: () -> Void
 
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: arc ? 8 : 6) {
             Rectangle()
-                .fill(Palette.hairline)
+                .fill(arc ? ArcLook.line : Palette.hairline)
                 .frame(height: 1)
-            if clears && hovering {
+            if clears && (hovering || arc) {
                 Button(action: act) {
                     HStack(spacing: 3) {
                         Image(systemName: "arrow.down")
-                            .font(.system(size: 8, weight: .semibold))
+                            .font(.system(size: arc ? 10 : 8, weight: .semibold))
                         Text("Clear")
-                            .font(.system(size: 11))
+                            .font(.system(size: arc ? 11.5 : 11, weight: arc ? .semibold : .regular))
                     }
-                    .foregroundStyle(Palette.muted)
+                    .foregroundStyle(arc ? ArcLook.clear : Palette.muted)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -3853,7 +3932,7 @@ struct KeepLine: View {
                 .transition(.opacity)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, arc ? ArcLook.lead : 10)
         .frame(height: KeepLine.height)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
@@ -3872,6 +3951,7 @@ struct SpaceHeading: View {
     static let height: CGFloat = 28
     let space: Space
     let size: CGFloat
+    var arc = false
     var folds = false
     var folded = false
     var toggle: () -> Void = {}
@@ -3886,28 +3966,40 @@ struct SpaceHeading: View {
         }
     }
 
+    @State private var hovering = false
+
     private var line: some View {
         HStack(spacing: 8) {
-            if folds {
+            if folds && !arc {
                 Image(systemName: "chevron.right")
                     .font(.system(size: size - 3, weight: .semibold))
                     .foregroundStyle(Palette.muted)
                     .rotationEffect(.degrees(folded ? 0 : 90))
                     .frame(width: 10)
             }
-            Image(systemName: space.symbol)
-                .font(.system(size: size - 1, weight: .medium))
+            SpaceIcon(mark: space.mark)
+                .font(.system(size: arc ? 14 : size - 1, weight: .medium))
                 .foregroundStyle(space.tint ?? Palette.muted)
-                .frame(width: 16)
+                .frame(width: arc ? ArcLook.mark : 16)
             Text(space.name)
                 .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(Palette.muted)
+                .foregroundStyle(arc ? ArcLook.muted : Palette.muted)
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10)
-        .frame(height: SpaceHeading.height)
+        .padding(.horizontal, arc ? ArcLook.lead : 10)
+        .overlay(alignment: .leading) {
+            if arc && folds && hovering {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(ArcLook.muted)
+                    .rotationEffect(.degrees(folded ? 0 : 90))
+                    .frame(width: ArcLook.lead)
+            }
+        }
+        .onHover { hovering = $0 }
+        .frame(height: arc ? ArcLook.row : SpaceHeading.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(space.name)
     }

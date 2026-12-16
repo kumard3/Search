@@ -669,7 +669,7 @@ struct SpaceLookPicker: View {
                         .clipShape(shape)
                 }
             }
-            Image(systemName: space.symbol)
+            SpaceIcon(mark: space.mark)
                 .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(none ? Palette.muted : Palette.ink)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

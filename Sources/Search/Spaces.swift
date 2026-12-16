@@ -57,6 +57,9 @@ struct Space: Codable, Identifiable, Equatable {
 
     /// Its colour, or nil for none — an index out of range from a newer
     /// Search included. With a gradient, the gradient's first colour.
+    var emoji: String? { Spaces.emoji(icon) }
+    var mark: String { emoji ?? symbol }
+
     var tint: Color? {
         if let gradient, gradient.usable { return gradient.lead }
         return colour > 0 && Spaces.colours.indices.contains(colour) ? Spaces.colours[colour] : nil
@@ -116,6 +119,12 @@ enum Spaces {
         "Music", "Film", "Art", "Photos", "Home", "Reading",
         "Studies", "Shopping", "Travel", "Sport", "Nature", "Personal",
     ]
+
+    static func emoji(_ icon: String?) -> String? {
+        guard let icon, !icons.contains(icon),
+              icon.unicodeScalars.contains(where: { $0.value > 0x2000 && $0.properties.isEmoji }) else { return nil }
+        return icon
+    }
 
     private static var file: URL { Store.file("spaces.json") }
 
@@ -1378,15 +1387,15 @@ struct SpaceDot: View {
     /// still a moment, under rows and a colour that were already the new
     /// space's (idea 954).
     private var space: Space { browser.washSpace }
-    private var symbol: String { browser.makingSpace ? "plus" : space.symbol }
-    private var key: String { browser.makingSpace ? "new" : "\(space.id.uuidString)-\(space.symbol)" }
+    private var symbol: String { browser.makingSpace ? "plus" : space.mark }
+    private var key: String { browser.makingSpace ? "new" : "\(space.id.uuidString)-\(space.mark)" }
     /// The space's colour, if it has one; none while a new one is being made.
     private var tint: Color? { browser.makingSpace ? nil : space.tint }
 
     var body: some View {
         Button { SpaceMenu.show(for: browser) } label: {
             ZStack {
-                Image(systemName: shown?.symbol ?? symbol)
+                SpaceIcon(mark: shown?.symbol ?? symbol)
                     .font(.system(size: 12, weight: .medium))
                     // Hovered and at rest as the doors beside it are (Door, idea 1034).
                     .foregroundStyle(tint ?? (hovering ? Palette.ink.opacity(0.7) : greys.muted))
@@ -1469,6 +1478,22 @@ struct SpaceDot: View {
     }
 }
 
+struct SpaceIcon: View {
+    let mark: String
+
+    var body: some View {
+        if Spaces.emoji(mark) != nil { Text(mark) } else { Image(systemName: mark) }
+    }
+}
+
+struct SpaceLabel: View {
+    let space: Space
+
+    var body: some View {
+        if let emoji = space.emoji { Text("\(emoji)  \(space.name)") } else { Label(space.name, systemImage: space.symbol) }
+    }
+}
+
 /// Every space as a button of its own, beside the bookmarks: one click to
 /// any of them, where the dot took a click and a pick from its menu. The
 /// one on screen is marked, and a click on it opens the dot's menu, so New
@@ -1491,7 +1516,7 @@ struct SpaceButtons: View {
     /// one per space and the + after the last (#2305). One space still has
     /// its button: it is the way to the menu, now that the dot is gone.
     @MainActor static func count(_ prefs: Preferences, _ spaces: [Space]) -> Int {
-        slots(shown: prefs.showsSpaceButtons, spaces: spaces.count, plus: prefs.spacePlus)
+        slots(shown: prefs.showsSpaceButtons || prefs.arcLook, spaces: spaces.count, plus: prefs.spacePlus || prefs.arcLook)
     }
 
     /// A button per space and the + that makes a new one (unless turned
@@ -1519,13 +1544,14 @@ struct SpaceButtons: View {
     static let squeezedDot: CGFloat = 8
     private static let gap: CGFloat = 2
     private static let row = "spaceButtons"
+    private var gap: CGFloat { browser.prefs.arcLook ? 0 : Self.gap }
 
     var body: some View {
         if SpaceButtons.count(for: browser) > 0 {
-            let layout = vertical ? AnyLayout(VStackLayout(spacing: Self.gap)) : AnyLayout(HStackLayout(spacing: Self.gap))
+            let layout = vertical ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
             let here = browser.spaceHeading ?? browser.spaceID
             let dots = browser.prefs.spaceDots
-            let sizes = browser.spaces.map { SpaceButton.slot(dot: dots && $0.id != here) }
+            let sizes = browser.spaces.map { browser.prefs.arcLook ? ArcLook.pitch : SpaceButton.slot(dot: dots && $0.id != here) }
             let numbers = browser.spaceShortcutNumbers
             let from = held.flatMap { id in browser.spaces.firstIndex { $0.id == id } }
             layout {
@@ -1542,7 +1568,7 @@ struct SpaceButtons: View {
                 }
                 // After the last space, or under it in the column of icons:
                 // New Space…, as in the space's menu, its card coming in (#2305).
-                if plus, browser.prefs.spacePlus { NewSpaceButton(browser: browser, squeezes: squeezes) }
+                if plus, browser.prefs.spacePlus || browser.prefs.arcLook { NewSpaceButton(browser: browser, squeezes: squeezes) }
             }
             .coordinateSpace(name: Self.row)
         }
@@ -1553,7 +1579,7 @@ struct SpaceButtons: View {
     private func shift(_ index: Int, from: Int?, sizes: [CGFloat]) -> CGFloat {
         guard let from, sizes.indices.contains(from) else { return 0 }
         if index == from { return travel }
-        let step = sizes[from] + Self.gap
+        let step = sizes[from] + gap
         if from < target, index > from, index <= target { return -step }
         if from > target, index >= target, index < from { return step }
         return 0
@@ -1584,7 +1610,7 @@ struct SpaceButtons: View {
                 }
                 guard held == space.id else { return }
                 travel = vertical ? value.translation.height : value.translation.width
-                let now = Self.target(from: index, travel: travel, sizes: sizes)
+                let now = Self.target(from: index, travel: travel, sizes: sizes, gap: gap)
                 if now != target {
                     NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
                     withAnimation(Motion.settle) { target = now }
@@ -1653,10 +1679,10 @@ struct NewSpaceButton: View {
             browser.askForSpace()
         } label: {
             Image(systemName: "plus")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(hovering ? Palette.ink.opacity(0.7) : greys.muted)
-                .opacity(hovering ? 1 : 0.75)
-                .frame(minWidth: squeezes ? 20 : 26, idealWidth: 26, maxWidth: 26, minHeight: 26, maxHeight: 26)
+                .font(.system(size: browser.prefs.arcLook ? 15 : 11, weight: browser.prefs.arcLook ? .regular : .medium))
+                .foregroundStyle(browser.prefs.arcLook ? ArcLook.glyph : hovering ? Palette.ink.opacity(0.7) : greys.muted)
+                .opacity(hovering || browser.prefs.arcLook ? 1 : 0.75)
+                .frame(minWidth: squeezes ? 20 : 26, idealWidth: 26, maxWidth: browser.prefs.arcLook ? 28 : 26, minHeight: 26, maxHeight: 26)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(hovering ? greys.hover : .clear)
@@ -1709,6 +1735,25 @@ private struct SpaceButton: View {
     /// Where the button is in the window, for its name's tip (SpaceTip).
     @State private var anchor = TipAnchor()
 
+    private var arc: Bool { browser.prefs.arcLook }
+
+    private var arcLabel: some View {
+        Group {
+            if let emoji = space.emoji {
+                Text(emoji)
+                    .font(.system(size: 14))
+                    .saturation(current || hovering ? 1 : 0)
+                    .opacity(current ? 1 : hovering ? 0.8 : 0.4)
+            } else {
+                Circle()
+                    .fill(current ? ArcLook.glyph : ArcLook.dot)
+                    .frame(width: 7, height: 7)
+            }
+        }
+        .frame(minWidth: 6, idealWidth: ArcLook.pitch, maxWidth: ArcLook.pitch, minHeight: 26, maxHeight: 26)
+        .contentShape(Rectangle())
+    }
+
     /// Its place in the row is a dot's: asked for, and not the space on screen.
     private var dotted: Bool { dots && !current }
     /// Drawn as a dot: in a dot's place, not in hand, not pointed at, and
@@ -1725,12 +1770,15 @@ private struct SpaceButton: View {
             guard Date().timeIntervalSince(SpaceButtons.dropped) > 0.3 else { return }
             if current { SpaceMenu.show(for: browser) } else { browser.goToSpace(space.id) }
         } label: {
+            if arc {
+                arcLabel
+            } else {
             ZStack {
                 Group {
                     if let number {
                         TabShortcutNumber(number: number, space: true)
                     } else {
-                        Image(systemName: space.symbol)
+                        SpaceIcon(mark: space.mark)
                             .font(.system(size: 11, weight: .medium))
                     }
                 }
@@ -1766,14 +1814,15 @@ private struct SpaceButton: View {
                           : (carried ? greys.wash : hovering && !dots ? greys.hover : .clear))
             )
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
         }
         .modifier(SpaceButtonPress(snappy: browser.prefs.snappySpaces && !Motion.reduced))
         .background(AnchorView(anchor: anchor))
         .onHover { on in
             hovering = on
-            if dots { SpaceTip.hover(on, space: space, over: anchor.view, beside: vertical) }
+            if dots || arc { SpaceTip.hover(on, space: space, number: index < 9 ? index + 1 : nil, arc: arc, over: anchor.view, beside: vertical) }
         }
-        .onDisappear { if hovering { SpaceTip.hover(false, space: space, over: nil, beside: vertical) } }
+        .onDisappear { if hovering { SpaceTip.hover(false, space: space, number: nil, arc: arc, over: nil, beside: vertical) } }
         .animation(Motion.quick, value: hovering)
         .animation(Motion.quick, value: current)
         .animation(Motion.quick, value: dots)
@@ -1799,7 +1848,7 @@ private struct SpaceButton: View {
         // or one of yours. The one you're in says its click opens the menu.
         // Dots have SpaceTip instead: the Mac's didn't come up over them.
         .shortcutHelp { keys in
-            guard !dots else { return "" }
+            guard !dots, !arc else { return "" }
             let named = keys.tip(space.name, index < 9 ? "spaces.\(index + 1)" : nil)
             return current ? named + " — click for the space’s menu" : named
         }
@@ -1865,7 +1914,7 @@ enum SpaceTip {
     private static var monitor: Any?
     private static var hiddenAt = Date.distantPast
 
-    static func hover(_ on: Bool, space: Space, over view: NSView?, beside: Bool) {
+    static func hover(_ on: Bool, space: Space, number: Int?, arc: Bool, over view: NSView?, beside: Bool) {
         waiting?.cancel()
         waiting = nil
         guard on else {
@@ -1884,14 +1933,14 @@ enum SpaceTip {
         let work = DispatchWorkItem { [weak view] in
             MainActor.assumeIsolated {
                 guard let view else { return }
-                show(space, over: view, beside: beside)
+                show(space, number: number, arc: arc, over: view, beside: beside)
             }
         }
         waiting = work
         DispatchQueue.main.asyncAfter(deadline: .now() + (quick ? nextDelay : firstDelay), execute: work)
     }
 
-    private static func show(_ space: Space, over view: NSView, beside: Bool) {
+    private static func show(_ space: Space, number: Int?, arc: Bool, over view: NSView, beside: Bool) {
         guard let window = view.window, window.isVisible, NSEvent.pressedMouseButtons == 0 else { return }
         retiring?.cancel()
         retiring = nil
@@ -1937,6 +1986,9 @@ enum SpaceTip {
                     withAnimation(Motion.timed(.easeOut(duration: 0.2))) {
                         tip.id = space.id
                         tip.name = space.name
+                        tip.emoji = space.emoji
+                        tip.number = number
+                        tip.arc = arc
                         tip.along = along
                     }
                 }
@@ -1949,6 +2001,9 @@ enum SpaceTip {
                 tip.side = side
                 tip.id = space.id
                 tip.name = space.name
+                tip.emoji = space.emoji
+                tip.number = number
+                tip.arc = arc
                 tip.along = along
             }
             withAnimation(Motion.timed(.easeOut(duration: 0.14))) { tip.shown = true }
@@ -2005,6 +2060,9 @@ final class SpaceTipModel: ObservableObject {
     @Published var shown = false
     @Published var id: UUID?
     @Published var name = ""
+    @Published var emoji: String?
+    @Published var number: Int?
+    @Published var arc = false
     /// The middle of the button pointed at, along the row, from the
     /// panel's leading (or top) edge.
     @Published var along: CGFloat = 0
@@ -2061,6 +2119,38 @@ private struct SpaceTipLabel: View {
     private static let slide: CGFloat = 10
 
     var body: some View {
+        if tip.arc { arcBody } else { plainBody }
+    }
+
+    private var arcBody: some View {
+        HStack(spacing: 6) {
+            Text(tip.name)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(ArcLook.ink)
+                .lineLimit(1)
+                .fixedSize()
+            if let emoji = tip.emoji { Text(emoji).font(.system(size: 12)) }
+            if let number = tip.number {
+                HStack(spacing: 3) {
+                    ForEach(["\u{2303}", "\(number)"], id: \.self) { key in
+                        Text(key)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(ArcLook.ink)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .background(ArcLook.muted.opacity(0.45), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(ArcLook.hex(0x1F1D2E), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ArcLook.line, lineWidth: 1))
+        .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+        .padding(Self.air)
+    }
+
+    private var plainBody: some View {
         ZStack {
             Text(tip.name)
                 .font(.system(size: 11, weight: .medium))
@@ -2144,6 +2234,12 @@ enum SpaceMenu {
 
     /// A space's icon for the menu, in its colour if it has one.
     private static func image(_ symbol: String, tint: Color?) -> NSImage? {
+        if Spaces.emoji(symbol) != nil {
+            return NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+                NSAttributedString(string: symbol, attributes: [.font: NSFont.systemFont(ofSize: 12)]).draw(in: rect)
+                return true
+            }
+        }
         let plain = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         guard let tint else { return plain }
         return plain?.withSymbolConfiguration(.init(paletteColors: [NSColor(tint)]))
@@ -2172,7 +2268,7 @@ enum SpaceMenu {
                 let entry = item(space.name, key: index < 9 ? "\(index + 1)" : "", checked: space.id == browser.spaceID) {
                     browser.goToSpace(space.id)
                 }
-                entry.image = image(space.symbol, tint: space.tint)
+                entry.image = image(space.mark, tint: space.tint)
                 entry.showImageAlways()
                 menu.addItem(entry)
                 index += 1

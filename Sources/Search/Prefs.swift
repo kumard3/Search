@@ -648,8 +648,8 @@ final class Preferences: ObservableObject {
         didSet { store.set(showsPlayer, forKey: "sidebar.player") }
     }
     /// One tab's line in the column, and the size its title is set in.
-    var sideRow: CGFloat { iconColumn ? Metrics.iconTile : roomyTabs ? 36 : 28 }
-    var sideTitle: CGFloat { roomyTabs ? 14 : 12.5 }
+    var sideRow: CGFloat { iconColumn ? Metrics.iconTile : arcLook ? ArcLook.row : roomyTabs ? 36 : 28 }
+    var sideTitle: CGFloat { arcLook ? ArcLook.title : roomyTabs ? 14 : 12.5 }
     /// A pinned square at its tallest in the column (SideBar.square).
     var pinSquare: CGFloat { SideBar.square(roomy: roomyTabs, squares: roomySquares) }
     /// How wide the column is. Pulled by its edge, and remembered.
@@ -1704,6 +1704,10 @@ final class Preferences: ObservableObject {
         didSet { store.set(foldPins, forKey: Preferences.foldPinsKey) }
     }
     nonisolated static let foldPinsKey = "spaces.foldPins"
+    @Published var arcLook: Bool {
+        didSet { store.set(arcLook, forKey: Preferences.arcLookKey) }
+    }
+    nonisolated static let arcLookKey = "spaces.arcLook"
     /// The spaces whose pinned rows are folded, kept through relaunches.
     @Published var foldedPinSpaces: Set<UUID> {
         didSet { store.set(foldedPinSpaces.map(\.uuidString).sorted(), forKey: Preferences.foldedPinSpacesKey) }
@@ -2569,6 +2573,7 @@ final class Preferences: ObservableObject {
         spacePlus = store.object(forKey: Preferences.spacePlusKey) as? Bool ?? true
         spaceHeading = store.bool(forKey: Preferences.spaceHeadingKey)
         foldPins = store.bool(forKey: Preferences.foldPinsKey)
+        arcLook = store.bool(forKey: Preferences.arcLookKey)
         foldedPinSpaces = Set((store.array(forKey: Preferences.foldedPinSpacesKey) as? [String] ?? []).compactMap(UUID.init(uuidString:)))
         wrapSpaces = store.bool(forKey: Preferences.wrapSpacesKey)
         spreadDoor = store.bool(forKey: Preferences.spreadDoorKey)
