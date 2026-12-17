@@ -1951,7 +1951,8 @@ enum SpaceTip {
             }
         }
         waiting = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + (quick ? nextDelay : firstDelay), execute: work)
+        let delay = quick ? nextDelay : arc ? 0.5 : firstDelay
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private static func show(_ space: Space, number: Int?, arc: Bool, over view: NSView, beside: Bool) {

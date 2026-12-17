@@ -98,6 +98,7 @@ struct AddressLine: View {
         @Environment(\.greys) private var greys
         @State private var frame: CGRect = .zero
         @State private var hovered = false
+        @State private var hoveredAccessory: String?
         @FocusState private var focusedAccessory: String?
         /// Where the site's room is, for centring it on the window.
         @State private var middle: CGRect = .zero
@@ -308,11 +309,18 @@ struct AddressLine: View {
                     .font(.system(size: arc ? 12 : 11, weight: .medium))
                     .foregroundStyle(arc ? ArcLook.glyph : greys.muted)
                     .frame(width: arc ? 24 : 22, height: arc ? 24 : 22)
+                    .background(ArcLook.hoverRow.opacity(arc && hoveredAccessory == symbol ? 1 : 0),
+                                in: RoundedRectangle(cornerRadius: 6))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .focused($focusedAccessory, equals: symbol)
-            .help(help)
+            .onHover { on in
+                if on || hoveredAccessory == symbol { hoveredAccessory = on ? symbol : nil }
+            }
+            .animation(arc ? ArcLook.ease : nil, value: hoveredAccessory)
+            .arcHelp(arc, help, nil, plain: help, hovered: hoveredAccessory == symbol)
+            .accessibilityLabel(help)
         }
     }
 }

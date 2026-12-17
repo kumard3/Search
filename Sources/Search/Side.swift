@@ -401,7 +401,7 @@ struct SideBar: View {
     @MainActor static func doorsUp(_ prefs: Preferences, width: CGFloat, lightsAway: Bool, spaces: Int = 0, dot: Bool = true) -> Bool {
         // Not with the icons opened over the page: their column keeps the
         // doors at their foot, so nothing goes up as the titles come.
-        prefs.doorsUp && prefs.sidebar && !prefs.iconColumn && !prefs.iconsOpened
+        !prefs.arcLook && prefs.doorsUp && prefs.sidebar && !prefs.iconColumn && !prefs.iconsOpened
             && !helmBelow(width, lightsAway: lightsAway, prefs: prefs)
             && beyondHelm(width, lightsAway: lightsAway, fold: folds(prefs, width: width, lightsAway: lightsAway), prefs: prefs)
                 >= SideFoot.keptWidth(prefs, spaces: spaces, dot: dot)
@@ -2806,6 +2806,7 @@ private struct SideFoot: View {
     var body: some View {
         if vertical {
             VStack(spacing: 2) {
+                if prefs.arcLook, !browser.privateWindow { LibraryDoor(browser: browser, prefs: prefs) }
                 // An agent connected in this window: a click on it is Stop.
                 AgentStatus(browser: browser, style: .icon)
                 FetchDoor(browser: browser, gauge: gauge, arrowEdge: prefs.sidePosition == .right ? .leading : .trailing, live: live)
@@ -4540,7 +4541,8 @@ private enum SidebarTooltip {
         let size = host.fittingSize
         let bounds = screen.visibleFrame
         let anchor = window.convertToScreen(view.convert(view.bounds, to: nil))
-        let x = beside ? anchor.maxX + 5 : anchor.midX - size.width / 2
+        let outside = anchor.midX < window.frame.midX ? anchor.maxX + 5 : anchor.minX - size.width - 5
+        let x = beside ? outside : anchor.midX - size.width / 2
         let above = anchor.midY < window.frame.midY
         let y = beside ? anchor.midY - size.height / 2 : above ? anchor.maxY + 5 : anchor.minY - size.height - 5
         let origin = CGPoint(x: min(max(x, bounds.minX), bounds.maxX - size.width),
