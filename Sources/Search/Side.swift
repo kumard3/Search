@@ -32,7 +32,7 @@ enum ArcLook {
     static let pitch: CGFloat = 17
     static let libraryExtra: CGFloat = 60
     static let ease = Animation.easeInOut(duration: 0.15)
-    static let rail: CGFloat = 75
+    static let accent = hex(0x83DFC9)
 
     static let ground = LinearGradient(stops: [.init(color: hex(0x0E0E1F), location: 0), .init(color: hex(0x100E1F), location: 0.5),
                                                .init(color: hex(0x140D1F), location: 1)], startPoint: .top, endPoint: .bottom)
@@ -178,6 +178,8 @@ struct SideBar: View {
     /// the rows add up to, which are kept where changing them draws nothing.
     @State private var fits = true
     @State private var inColumn = false
+    @State private var libraryPreview = false
+    @State private var previewTask: Task<Void, Never>?
     @State private var extensionRows: CGFloat = 0
     /// The space whose row the scroll last went to: another one is a space
     /// coming in, not a tab picked (see the rows' onChange).
@@ -656,15 +658,22 @@ struct SideBar: View {
         .frame(width: width)
         .frame(maxHeight: .infinity)
         .overlay(alignment: .bottomLeading) {
-            if prefs.arcLook, prefs.libraryHover, prefs.library == nil {
-                LibraryTip(browser: browser, loot: browser.loot)
-                    .padding(.horizontal, ArcLook.inset)
+            if prefs.arcLook, libraryPreview, prefs.library == nil, !browser.privateWindow {
+                LibraryTip(folder: browser.downloadsFolder, loot: browser.loot)
+                    .onHover(perform: holdLibraryPreview)
+                    .padding(.leading, ArcLook.inset)
                     .padding(.bottom, SideBar.footBox + 4)
-                    .allowsHitTesting(false)
+            }
+        }
+        .onChange(of: prefs.libraryHover) { _, on in holdLibraryPreview(on) }
+        .onChange(of: prefs.library) { _, page in
+            if page != nil {
+                previewTask?.cancel()
+                libraryPreview = false
             }
         }
         .overlay {
-            if prefs.arcLook, let page = prefs.library {
+            if prefs.arcLook, let page = prefs.library, !browser.privateWindow {
                 LibraryView(browser: browser, prefs: prefs, page: page)
                     .transition(.move(edge: .leading))
             }
@@ -683,6 +692,8 @@ struct SideBar: View {
         // gesture never ends: let go of the held width, or the page stays
         // laid out at it until the next pull.
         .onDisappear {
+            previewTask?.cancel()
+            libraryPreview = false
             guard live != nil else { return }
             live = nil
             grabbed = nil
@@ -759,6 +770,19 @@ struct SideBar: View {
     }
 
     /// The column's menu, for a right-click where nothing else has one.
+    private func holdLibraryPreview(_ on: Bool) {
+        previewTask?.cancel()
+        guard prefs.library == nil else { return }
+        if on {
+            libraryPreview = true
+        } else {
+            previewTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(280))
+                if !Task.isCancelled, !prefs.libraryHover { libraryPreview = false }
+            }
+        }
+    }
+
     private var columnMenu: () -> NSMenu? {
         let browser = self.browser
         return { [weak browser] in browser.map { ColumnMenu.make(for: $0) } }
@@ -2801,7 +2825,7 @@ private struct SideFoot: View {
             }
         } else if prefs.arcLook {
             HStack(spacing: 0) {
-                LibraryDoor(prefs: prefs)
+                if !browser.privateWindow { LibraryDoor(browser: browser, prefs: prefs) }
                 FetchDoor(browser: browser, gauge: gauge, arrowEdge: prefs.sidePosition == .right ? .leading : .trailing, live: live)
                 Spacer(minLength: 0)
                 SpaceButtons(browser: browser, squeezes: true, plus: false)

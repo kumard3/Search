@@ -59,6 +59,23 @@ enum LibraryList {
     static func recent(_ kept: [Keep], limit: Int) -> [Keep] {
         Array(kept.filter(\.stillThere).sorted { $0.date > $1.date }.prefix(limit))
     }
+
+    static func files(in folder: URL) -> [Keep] {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .addedToDirectoryDateKey, .contentModificationDateKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)) ?? []
+        return files.compactMap { url in
+            guard !["download", "crdownload", "part"].contains(url.pathExtension.lowercased()),
+                  let values = try? url.resourceValues(forKeys: keys),
+                  values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
+            return Keep(name: url.lastPathComponent, from: "", path: url.path,
+                        date: values.addedToDirectoryDate ?? values.contentModificationDate ?? .distantPast, address: nil)
+        }
+    }
+
+    @MainActor static func combined(_ kept: [Keep], with files: [Keep]) -> [Keep] {
+        var seen = Set(Shared.fetches.entries.compactMap { $0.destination?.standardizedFileURL })
+        return (kept + files).filter { seen.insert($0.url.standardizedFileURL).inserted }
+    }
 }
 
 private struct Pixels: @unchecked Sendable {
@@ -110,33 +127,34 @@ private struct FileThumb: View {
 
 private struct KeepRow: View {
     let keep: Keep
-    let open: Bool
+    let open: () -> Void
 
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 8.5) {
-            FileThumb(url: keep.url, side: 26)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(keep.name)
-                    .font(.system(size: 12))
-                    .foregroundStyle(ArcLook.hex(0xE6E6F0))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Text(Self.ago.localizedString(for: keep.date, relativeTo: Date()))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(ArcLook.hex(0x7E7C88))
+        Button(action: open) {
+            HStack(spacing: 9) {
+                FileThumb(url: keep.url, side: 26)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(keep.name)
+                        .font(.system(size: 12))
+                        .foregroundStyle(ArcLook.ink)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Text(Self.ago.localizedString(for: keep.date, relativeTo: Date()))
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(ArcLook.muted)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, 5)
+            .frame(height: 38)
+            .background(ArcLook.hoverRow.opacity(hovering ? 1 : 0), in: RoundedRectangle(cornerRadius: ArcLook.radius))
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 5)
-        .frame(height: 37.5)
-        .background(RoundedRectangle(cornerRadius: ArcLook.radius, style: .continuous)
-            .fill(ArcLook.hoverRow.opacity(open && hovering ? 1 : 0)))
-        .contentShape(Rectangle())
-        .onHover { hovering = open && $0 }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
         .animation(ArcLook.ease, value: hovering)
-        .onTapGesture { if open { NSWorkspace.shared.open(keep.url) } }
     }
 
     private static let ago: RelativeDateTimeFormatter = {
@@ -148,22 +166,24 @@ private struct KeepRow: View {
 
 extension Browser {
     func openLibrary(_ page: LibraryPage) {
+        guard prefs.arcLook, prefs.sidebar, !privateWindow else { return }
+        if folded { toggleFold() }
         prefs.libraryHover = false
         withAnimation(Motion.glide) { prefs.library = page }
     }
 }
 
 struct LibraryDoor: View {
+    let browser: Browser
     @ObservedObject var prefs: Preferences
     @State private var hovering = false
 
     var body: some View {
         Button {
-            prefs.libraryHover = false
-            withAnimation(Motion.glide) { prefs.library = prefs.libraryLast }
+            browser.openLibrary(prefs.libraryLast)
         } label: {
-            Image(systemName: "archivebox.fill")
-                .font(.system(size: 12))
+            Image(systemName: "books.vertical")
+                .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(hovering ? ArcLook.ink : ArcLook.glyph)
                 .frame(width: 21, height: 21)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(hovering ? 0.09 : 0)))
@@ -182,15 +202,32 @@ struct LibraryDoor: View {
 }
 
 struct LibraryTip: View {
-    let browser: Browser
+    let folder: URL
     @ObservedObject var loot: Loot
+    @State private var files: [Keep] = []
 
     var body: some View {
-        let recent = LibraryList.recent(loot.kept, limit: 4)
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(recent) { KeepRow(keep: $0, open: false) }
+        let recent = LibraryList.recent(LibraryList.combined(loot.kept, with: files), limit: 4)
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Recent downloads").font(.system(size: 12, weight: .semibold)).foregroundStyle(ArcLook.muted)
+                .padding(.horizontal, 5)
+            if recent.isEmpty {
+                Text("No recent downloads").font(.system(size: 12)).foregroundStyle(ArcLook.ink)
+                    .padding(5)
+            }
+            ForEach(recent) { keep in KeepRow(keep: keep) { loot.open(keep) } }
         }
+        .padding(9)
+        .frame(width: 244, alignment: .leading)
+        .background(ArcLook.field, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(ArcLook.line).allowsHitTesting(false))
+        .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+        .task(id: folder) { files = await libraryFiles(in: folder) }
     }
+}
+
+private func libraryFiles(in folder: URL) async -> [Keep] {
+    await Task.detached(priority: .utility) { LibraryList.files(in: folder) }.value
 }
 
 private struct SearchField: View {
@@ -209,11 +246,11 @@ private struct SearchField: View {
         }
         .padding(.horizontal, 9)
         .frame(height: 24)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ArcLook.hex(0x373748)))
+        .background(ArcLook.field, in: RoundedRectangle(cornerRadius: 6))
     }
 }
 
-private struct RailItem: View {
+private struct LibrarySectionButton: View {
     let page: LibraryPage
     let on: Bool
     let act: () -> Void
@@ -221,14 +258,14 @@ private struct RailItem: View {
 
     var body: some View {
         Button(action: act) {
-            VStack(spacing: 5) {
-                Image(systemName: page.symbol).font(.system(size: 17))
-                Text(page.title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            VStack(spacing: 4) {
+                Image(systemName: page.symbol).font(.system(size: 14))
+                Text(page.title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.75)
             }
-            .foregroundStyle(on ? ArcLook.ink : ArcLook.hex(0xA09FAB))
-            .frame(width: ArcLook.rail - 5, height: 52.5)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(on ? ArcLook.hex(0x3B3849) : ArcLook.hex(0x312F41).opacity(hovering ? 1 : 0)))
+            .foregroundStyle(on ? ArcLook.accent : ArcLook.muted)
+            .frame(maxWidth: .infinity)
+            .frame(height: 40)
+            .background(on ? ArcLook.live : ArcLook.hoverRow.opacity(hovering ? 1 : 0), in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -244,55 +281,93 @@ struct LibraryView: View {
     let page: LibraryPage
 
     var body: some View {
-        HStack(spacing: 0) {
-            rail
-            content.frame(maxWidth: .infinity)
+        VStack(spacing: 0) {
+            header
+            content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .padding(.top, Metrics.strip)
         .background(ArcLook.ground)
         .environment(\.colorScheme, .dark)
     }
 
-    private var rail: some View {
-        VStack(spacing: 14.5) {
-            Color.clear.frame(height: 177 - Metrics.strip - 14.5)
-            ForEach(LibraryPage.allCases, id: \.self) { item in
-                RailItem(page: item, on: item == page) { choose(item) }
-            }
-            Spacer(minLength: 0)
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 9) {
             HStack {
+                Text("Library").font(.system(size: 18, weight: .semibold)).foregroundStyle(ArcLook.ink)
+                Spacer()
                 Button { withAnimation(Motion.glide) { prefs.library = nil } } label: {
-                    Image(systemName: "arrow.left")
-                        .font(.system(size: 13))
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(ArcLook.glyph)
                         .frame(width: 26, height: 26)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Back to spaces")
-                Spacer(minLength: 0)
+                .accessibilityLabel("Close Library")
             }
-            .padding(.leading, 2)
-            .padding(.bottom, 8)
+            HStack(spacing: 4) {
+                ForEach(LibraryPage.allCases, id: \.self) { item in
+                    LibrarySectionButton(page: item, on: item == page) { prefs.library = item }
+                }
+            }
         }
-        .padding(.top, Metrics.strip)
-        .frame(width: ArcLook.rail)
-        .frame(maxHeight: .infinity)
-        .background(Color.white.opacity(0.03))
-    }
-
-    private func choose(_ item: LibraryPage) {
-        guard item == .spaces else { return prefs.library = item }
-        prefs.library = nil
-        if !browser.spacesSpread { browser.toggleSpacesSpread() }
+        .padding(.horizontal, ArcLook.inset)
+        .padding(.vertical, 6)
     }
 
     @ViewBuilder private var content: some View {
         switch page {
         case .archived: ArchivedList(browser: browser, archive: browser.archive)
-        case .media: MediaGrid(loot: browser.loot, browser: browser)
-        case .downloads: DownloadsList(loot: browser.loot)
-        case .spaces: Color.clear
+        case .media: MediaGrid(loot: browser.loot, browser: browser, folder: browser.downloadsFolder)
+        case .downloads: DownloadsList(loot: browser.loot, folder: browser.downloadsFolder)
+        case .spaces: LibrarySpaces(browser: browser)
         }
+    }
+}
+
+private struct LibrarySpaces: View {
+    @ObservedObject var browser: Browser
+
+    var body: some View {
+        if browser.showsSpaces {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    ForEach(browser.spaces) { space in
+                        Button {
+                            browser.switchSpace(to: space.id)
+                            withAnimation(Motion.glide) { browser.prefs.library = nil }
+                        } label: {
+                            HStack {
+                                SpaceLabel(space: space)
+                                Spacer(minLength: 0)
+                                if space.id == browser.spaceID {
+                                    Image(systemName: "checkmark").foregroundStyle(ArcLook.accent)
+                                }
+                            }
+                            .foregroundStyle(ArcLook.ink)
+                            .padding(9)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, ArcLook.inset)
+            }
+        } else {
+            LibraryEmpty(message: "Spaces are turned off")
+        }
+    }
+}
+
+private struct LibraryEmpty: View {
+    let message: String
+
+    var body: some View {
+        Text(message)
+            .font(.system(size: 13))
+            .foregroundStyle(ArcLook.muted)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 22)
     }
 }
 
@@ -328,6 +403,7 @@ private struct ArchivedList: View {
             }
             .padding(.horizontal, ArcLook.inset)
             .padding(.top, 7)
+            if listed.isEmpty { LibraryEmpty(message: hunt.isEmpty ? "No archived tabs" : "No matching tabs") }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(LibraryList.days(listed), id: \.day) { group in
@@ -338,7 +414,10 @@ private struct ArchivedList: View {
                             .padding(.top, 14)
                             .padding(.bottom, 4)
                         ForEach(group.tabs) { tab in
-                            ArchivedRow(tab: tab) { browser.reopen(tab) }
+                            ArchivedRow(tab: tab) {
+                                browser.prefs.library = nil
+                                browser.reopen(tab)
+                            }
                         }
                     }
                 }
@@ -382,23 +461,29 @@ private struct ArchivedRow: View {
 private struct MediaGrid: View {
     @ObservedObject var loot: Loot
     let browser: Browser
+    let folder: URL
     @State private var hunt = ""
+    @State private var files: [Keep] = []
 
     var body: some View {
-        let shown = LibraryList.media(loot.kept, matching: hunt)
+        let shown = LibraryList.media(LibraryList.recent(LibraryList.combined(loot.kept, with: files), limit: 200), matching: hunt)
         VStack(spacing: 0) {
             SearchField(prompt: "Search Media...", text: $hunt)
                 .padding(.horizontal, ArcLook.inset)
                 .padding(.top, 7)
+            if shown.isEmpty { LibraryEmpty(message: hunt.isEmpty ? "No downloaded images" : "No matching images") }
             ScrollView {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 11.5), GridItem(.flexible())], spacing: 6) {
                     ForEach(shown) { keep in
                         FileThumb(url: keep.url, side: 68)
                             .frame(maxWidth: .infinity)
                             .frame(height: 88)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ArcLook.hex(0x2D2D3D)))
+                            .background(ArcLook.field, in: RoundedRectangle(cornerRadius: 8))
                             .contentShape(Rectangle())
-                            .onTapGesture { _ = browser.open(keep.url, foreground: true) }
+                            .onTapGesture {
+                                browser.prefs.library = nil
+                                _ = browser.open(keep.url, foreground: true)
+                            }
                             .help(keep.name)
                     }
                 }
@@ -407,19 +492,30 @@ private struct MediaGrid: View {
                 .padding(.bottom, 8)
             }
         }
+        .task(id: folder) { files = await libraryFiles(in: folder) }
     }
 }
 
 private struct DownloadsList: View {
     @ObservedObject var loot: Loot
+    let folder: URL
+    @State private var files: [Keep] = []
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(LibraryList.recent(loot.kept, limit: 200)) { KeepRow(keep: $0, open: true) }
+        let recent = LibraryList.recent(LibraryList.combined(loot.kept, with: files), limit: 200)
+        Group {
+            if recent.isEmpty {
+                LibraryEmpty(message: "No downloads yet")
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(recent) { keep in KeepRow(keep: keep) { loot.open(keep) } }
+                    }
+                    .padding(.horizontal, ArcLook.inset)
+                    .padding(.top, 7)
+                }
             }
-            .padding(.horizontal, ArcLook.inset)
-            .padding(.top, Metrics.strip + 7)
         }
+        .task(id: folder) { files = await libraryFiles(in: folder) }
     }
 }

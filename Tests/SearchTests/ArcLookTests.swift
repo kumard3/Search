@@ -66,6 +66,18 @@ final class ArcLookTests: XCTestCase {
         let kept = [shot, doc, folder.appendingPathComponent("gone.png")].map {
             Keep(name: $0.lastPathComponent, from: "", path: $0.path, date: now, address: nil)
         }
+        for name in [".hidden", "partial.crdownload"] {
+            try Data([0]).write(to: folder.appendingPathComponent(name))
+        }
+        let existing = folder.appendingPathComponent("existing.txt")
+        try Data([0]).write(to: existing)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("nested"), withIntermediateDirectories: false)
+        let files = LibraryList.files(in: folder)
+        XCTAssertEqual(Set(files.map(\.name)), ["Shot one.png", "a.pdf", "existing.txt"])
+        let merged = LibraryList.combined(kept, with: files)
+        XCTAssertEqual(merged.count, 4)
+        XCTAssertEqual(merged.first { $0.name == doc.lastPathComponent }?.date, now)
+        XCTAssertTrue(merged.contains { $0.name == existing.lastPathComponent })
         XCTAssertEqual(LibraryList.media(kept).map(\.name), ["Shot one.png"])
         XCTAssertEqual(LibraryList.media(kept, matching: "nothing").count, 0)
         XCTAssertEqual(LibraryList.recent(kept, limit: 1).count, 1)
