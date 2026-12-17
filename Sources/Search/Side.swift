@@ -474,7 +474,7 @@ struct SideBar: View {
                         // or down to its own row under the lights: it fades
                         // between the two as the rows move.
                         if prefs.arcLook { Spacer(minLength: 0) }
-                        if !prefs.toolbar, !helmBelow { Helm(browser: browser, spread: spreadUp).padding(.trailing, prefs.arcLook ? -2 : 0).transition(.opacity) }
+                        if !prefs.toolbar, !helmBelow { Helm(browser: browser, spread: spreadUp).transition(.opacity) }
                         if !spreadUp, !prefs.arcLook { Spacer(minLength: 0) }
                     }
                     .frame(height: Metrics.strip)
@@ -4160,13 +4160,13 @@ struct Door: View {
             }
         } label: {
             Image(systemName: icon)
-                .font(.system(size: arc ? 13 : 11, weight: arc ? .regular : .medium))
+                .font(.system(size: arc ? 14 : 11, weight: .medium))
                 // At rest in the ground's own grey, as a tab's title is: the
                 // plain ground's Palette.muted, but black or white let
                 // through, so it stands off whatever it lies on. An opaque
                 // mid grey vanished on glass with Transparency up, where the
                 // ground is whatever is behind the window.
-                .foregroundStyle(arc ? (on || hovering ? ArcLook.ink : ArcLook.glyph) : on ? Palette.ink : (hovering ? Palette.ink.opacity(0.7) : greys.muted))
+                .foregroundStyle(arc ? ArcLook.ink.opacity(on || hovering ? 1 : 0.82) : on ? Palette.ink : (hovering ? Palette.ink.opacity(0.7) : greys.muted))
                 .offset(x: nudge)
                 .frame(width: 26, height: 26)
                 .background(

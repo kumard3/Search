@@ -880,7 +880,7 @@ struct Helm: View {
     }
 
     static func stack<Content: View>(_ vertical: Bool, spread: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
-        let gap: CGFloat = Shared.prefs.arcLook && !vertical ? 0 : 4
+        let gap: CGFloat = Shared.prefs.arcLook && !vertical ? 3 : 4
         let layout = vertical ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
         return layout {
             // The group's frame goes to each door in it, after its overlay,
