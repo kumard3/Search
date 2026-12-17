@@ -10341,7 +10341,7 @@ final class Browser: NSObject, ObservableObject {
     /// letter or two went to the page being left, or nowhere. Held for half
     /// a second at most, and only typing: a key with ⌘ or ⌃ is a shortcut.
     func holdKey(_ event: NSEvent) -> Bool {
-        guard let asked = focusAsked, CACurrentMediaTime() - asked < 0.5,
+        guard let asked = focusAsked, !heldKeys.isEmpty || CACurrentMediaTime() - asked < 0.5,
               fieldShowing, editingTab == nil,
               event.modifierFlags.intersection([.command, .control]).isEmpty
         else { return false }

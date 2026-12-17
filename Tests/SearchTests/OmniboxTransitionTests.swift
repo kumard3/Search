@@ -142,6 +142,40 @@ final class OmniboxTransitionTests: XCTestCase {
         XCTAssertEqual(right.midX, (left.maxX + content.bounds.maxX - prefs.columnWidth) / 2, accuracy: 8)
     }
 
+    func testBlankFieldPreservesTypedURLAndInPlaceEdits() async throws {
+        _ = NSApplication.shared
+        let browser = Browser(record: WindowRecord())
+        browser.welcoming = false
+        browser.newsShowing = false
+        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 900, height: 600),
+                              styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: ContentView(browser: browser))
+        defer {
+            browser.closeAll()
+            ContentView.forget(browser)
+            window.contentView = nil
+            window.close()
+        }
+
+        browser.newTab()
+        try await Task.sleep(for: .milliseconds(400))
+        let field = try XCTUnwrap(window.contentView.flatMap(addressField))
+        let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+        let text = "github.com/driceroland/Searh"
+        for character in text {
+            editor.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0))
+            await Task.yield()
+        }
+        XCTAssertEqual(browser.typed, text)
+        editor.setSelectedRange(NSRange(location: text.utf16.count - 1, length: 0))
+        editor.insertText("c", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertEqual(browser.typed, "github.com/driceroland/Search")
+        XCTAssertEqual(editor.selectedRange().location, text.utf16.count)
+        XCTAssertTrue(try XCTUnwrap(field.delegate).control?(field, textView: editor, doCommandBy: #selector(NSResponder.insertNewline(_:))) == true)
+        XCTAssertEqual(browser.active?.address?.absoluteString, "https://github.com/driceroland/Search")
+    }
+
     private func addressField(in view: NSView) -> AddressField.Field? {
         if let field = view as? AddressField.Field { return field }
         return view.subviews.compactMap { addressField(in: $0) }.first

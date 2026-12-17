@@ -744,8 +744,14 @@ struct AddressField: NSViewRepresentable {
         let want = browser.completed
         if want != coordinator.synced {
             coordinator.synced = want
-            field.stringValue = want
-            coordinator.select(from: browser.typed.count, in: field)
+            if let editor = field.currentEditor() as? NSTextView {
+                if editor.string != want {
+                    editor.string = want
+                    coordinator.select(from: browser.typed.utf16.count, in: editor)
+                }
+            } else if field.stringValue != want {
+                field.stringValue = want
+            }
         }
 
         let words = Self.placeholderWords(for: browser)
@@ -755,12 +761,15 @@ struct AddressField: NSViewRepresentable {
             coordinator.placeheld = words
             field.placeholderAttributedString = Self.placeholder(words, size: size)
             field.setAccessibilityLabel(Self.accessibilityName(for: browser))
-            DispatchQueue.main.async { coordinator.showPlaceholder(in: field) }
         }
 
-        if coordinator.answered != browser.focusRequest {
-            coordinator.answered = browser.focusRequest
-            DispatchQueue.main.async { coordinator.focus(field) }
+        let request = browser.focusRequest
+        if coordinator.answered != request {
+            coordinator.answered = request
+            DispatchQueue.main.async {
+                guard coordinator.browser.focusRequest == request else { return }
+                coordinator.focus(field)
+            }
         }
     }
 
@@ -942,13 +951,7 @@ struct AddressField: NSViewRepresentable {
 
         /// The keys to the field, now if it is in a window, or the moment it is.
         @MainActor func focus(_ field: Field) {
-            // Only the field of the page in front. With Split View on, ⌘T's
-            // request reaches the field over the page just left too, in the
-            // moment before it goes: answered there, the keys went with it
-            // and were left to the window, which beeps at every key.
-            guard takesKeys, tab == nil || tab == browser.activeID else { return }
-            // One on its way out has no keys to take.
-            guard AddressField.shown.object(forKey: browser) === field else { return }
+            guard wantsKeys(field) else { return }
             guard let window = field.window else {
                 field.arrived = { [weak self, weak field] in
                     DispatchQueue.main.async {
@@ -972,61 +975,36 @@ struct AddressField: NSViewRepresentable {
             // A draft come back to its blank tab is carried on, not typed
             // over: the caret after it. An address ⌘L raises is selected whole.
             if browser.active?.isBlank == true, !browser.typed.isEmpty {
-                select(from: browser.typed.count, in: field)
+                select(from: browser.typed.utf16.count, in: editor)
             } else {
                 editor.selectAll(nil)
             }
         }
 
-        /// A field being typed in shows the placeholder its editor was given
-        /// when the typing began, and AppKit has no way to hand that editor
-        /// a new one: the field begins editing again, with the caret and
-        /// whatever was selected put back where they were.
-        @MainActor func showPlaceholder(in field: Field) {
-            guard let window = field.window, let editor = field.currentEditor() as? NSTextView,
-                  window.firstResponder === editor else { return }
-            let selected = editor.selectedRange()
-            window.makeFirstResponder(field)
-            guard let again = field.currentEditor() as? NSTextView else { return }
-            again.selectedTextAttributes = editor.selectedTextAttributes
-            let length = (again.string as NSString).length
-            let start = min(selected.location, length)
-            again.selectedRange = NSRange(location: start, length: min(selected.length, length - start))
-        }
-
         func controlTextDidChange(_ note: Notification) {
-            guard let field = note.object as? NSTextField else { return }
-            let text = field.stringValue
-
-            browser.typed = text
-            guard !deleting, let ending = browser.ending else {
-                if deleting { browser.stopCompleting() }
-                deleting = false
-                synced = browser.completed
-                return
-            }
+            guard let field = note.object as? NSTextField, let editor = field.currentEditor() as? NSTextView else { return }
+            let text = editor.string
+            let canComplete = !deleting && !editor.hasMarkedText() && editor.selectedRange().location == text.utf16.count
             deleting = false
 
-            field.stringValue = text + ending
-            synced = field.stringValue
-            select(from: text.count, in: field)
+            browser.typed = text
+            if canComplete, let ending = browser.ending {
+                editor.textStorage?.replaceCharacters(in: NSRange(location: text.utf16.count, length: 0), with: ending)
+                select(from: text.utf16.count, in: editor)
+            } else {
+                browser.stopCompleting()
+            }
+            synced = browser.completed
         }
 
-        /// The part after the caret, shown as selected, so the next keystroke
-        /// replaces it and Return takes it.
-        func select(from start: Int, in field: NSTextField) {
-            guard let editor = field.currentEditor() as? NSTextView else { return }
+        func select(from start: Int, in editor: NSTextView) {
             editor.selectedTextAttributes = [
                 .backgroundColor: NSColor(Palette.ink.opacity(0.12)),
                 .foregroundColor: Palette.NS.ink,
             ]
-            let length = field.stringValue.count
+            let length = editor.string.utf16.count
             guard start <= length else { return }
             editor.selectedRange = NSRange(location: start, length: length - start)
-            // The start in view, not the end: selecting a long completion
-            // scrolled the field to its last characters, hiding what was
-            // typed and the site it goes to (#1055). The ending stays
-            // selected, so the next key still replaces it.
             editor.scrollRangeToVisible(NSRange(location: 0, length: 0))
         }
 
