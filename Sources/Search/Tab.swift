@@ -5195,6 +5195,10 @@ final class PageView: WKWebView, NSTextContent {
             return
         }
         if WheelGlide.on, stops == nil, glider.take(event) { return }
+        guard SpaceSwipe.isTrackpadScroll(event) else {
+            super.scrollWheel(with: event)
+            return
+        }
         if event.phase == .mayBegin || event.phase == .began {
             went = false
             Swipe.calm(self)

@@ -2,8 +2,8 @@ import SwiftUI
 
 // Spaces, paged through: in the column, two fingers sideways go from one to
 // the next, the rows following them, as in Arc; in the bar across the top,
-// the same up and down, the row of tabs following them — or a mouse wheel's
-// notch, one space at a time, or the mouse's back and forward buttons with
+// the same up and down, the row of tabs following them — or the mouse's
+// back and forward buttons with
 // the pointer over the tabs. With Wrap spaces at the ends on, past the
 // last comes the first and before the first the last (Browser.spacesWrap);
 // otherwise past the last a new one is made in place, and with only one
@@ -30,9 +30,6 @@ final class SpaceSwipe {
     /// The glide after a swipe that was taken, which is taken too.
     private var gliding = false
     private var gathered = CGSize.zero
-    /// A mouse's wheel over the tabs, as steps between spaces: each notch
-    /// one, however quickly they come (SpaceWheel.swift).
-    private var wheel = WheelSteps()
     /// Until when a new gesture is let go by: the hand that just brought a
     /// space is often still moving, and its next stroke would take one more.
     private var resting = Date.distantPast
@@ -110,9 +107,7 @@ final class SpaceSwipe {
             MainActor.assumeIsolated { SpaceSwipe.shared.pressed(event) } ? nil : event
         }
         // ⌃1–⌃9 go on from the space on its way in (Browser.goToSpace).
-        interrupts = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .tabletProximity]) { event in
-            MainActor.assumeIsolated { PenPan.note(event) }
-            if event.type == .tabletProximity { return event }
+        interrupts = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) { event in
             if event.type != .keyDown || !event.modifierFlags.contains(.control) {
                 MainActor.assumeIsolated { SpaceSwipe.shared.interrupted() }
             }
@@ -121,7 +116,6 @@ final class SpaceSwipe {
         // The pointer setting off once the rows stand still: the hand is
         // going for a tab, not on to another space (landSoon).
         pointer = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { event in
-            MainActor.assumeIsolated { PenPan.note(event) }
             if abs(event.deltaX) + abs(event.deltaY) > 2 {
                 MainActor.assumeIsolated { SpaceSwipe.shared.reached() }
             }
@@ -204,8 +198,6 @@ final class SpaceSwipe {
             leave(browser, for: other, step: step)
         } else if target >= 0, target <= furthest(browser) {
             slide(browser, to: target, from: here, step: step)
-        } else if Self.opensLibrary(here: here, step: step, far: true, cancelled: false, wraps: browser.spacesWrap, arc: browser.prefs.arcLook) {
-            browser.openLibrary(.archived)
         }
         return true
     }
@@ -532,7 +524,7 @@ final class SpaceSwipe {
         // The run's frame is SwiftUI's, from the window's top left.
         let flipped = CGPoint(x: point.x, y: window.frame.height - point.y)
         guard WheelSteps.sideways(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY,
-                                  precise: event.hasPreciseScrollingDeltas, phase: event.phase,
+                                  phase: event.phase,
                                   momentum: event.momentumPhase, sidebar: over.prefs.sidebar,
                                   overflowing: run.overflowing, overRun: run.frame.contains(flipped)),
               let content = window.contentView,
@@ -587,45 +579,19 @@ final class SpaceSwipe {
     private func window(of event: NSEvent) -> NSWindow? { fed?.window ?? event.window }
     private func point(of event: NSEvent) -> NSPoint { fed?.point ?? event.locationInWindow }
 
-    /// True for an event the swipe keeps for itself.
+    nonisolated static func isTrackpadScroll(_ event: NSEvent) -> Bool {
+        event.hasPreciseScrollingDeltas && (!event.phase.isEmpty || !event.momentumPhase.isEmpty)
+    }
+
     private func takes(_ event: NSEvent) -> Bool {
-        // The window the fingers are over, at the start of a gesture or a
-        // turn of the wheel; the rest of a gesture stays with it.
-        let wheeled = WheelSteps.isWheel(precise: event.hasPreciseScrollingDeltas, phase: event.phase, momentum: event.momentumPhase)
-        if event.phase == .began || wheeled, let over = Browsers.browser(for: window(of: event)) {
+        guard Self.isTrackpadScroll(event) else { return false }
+        if event.phase == .began, let over = Browsers.browser(for: window(of: event)) {
             browser = over
         }
         guard let browser, browser.showsSpaces, !browser.folded || browser.peeking else { return false }
-        // With every space side by side the column is under the panels: a
-        // stroke there scrolls them, and brings no space (SpacesSpread).
-        if browser.spacesSpread, wheeled || event.phase == .began {
-            if event.phase == .began { tracking = false }
+        if browser.spacesSpread, event.phase == .began {
+            tracking = false
             return false
-        }
-        // A mouse wheel over the tabs: a notch along the spaces' axis — up or down
-        // in the bar, sideways in the column — brings one space. In the column
-        // only a notch more sideways than up or down: scrolling the tabs is
-        // never taken for it. A sideways notch brings the space two fingers
-        // swiping the same way would: a wheel turned that way sends the
-        // opposite sign to their stroke's, so its dx is read the other way.
-        // Every notch one space, turned however quickly, and a wheel its
-        // driver smooths into points (Logi Options+) the same (WheelSteps):
-        // a spin used to bring one, and then wait for the wheel to rest.
-        if wheeled {
-            // A pen's pan carries the spaces the way it carries the page (PenPan).
-            let pen = PenPan.isPen(event)
-            let along = WheelSteps.along(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY, sidebar: browser.prefs.sidebar, pen: pen)
-            guard along != 0, overTabs(event, in: browser), !overEditing(event) else { return false }
-            let step = wheel.feed(along, notched: !event.hasPreciseScrollingDeltas, pen: pen, at: CACurrentMediaTime())
-            guard step != 0 else { return true }
-            let here = shown(browser)
-            let target = browser.spaceIndex(here, step: step)
-            if let other = beyond(browser, target) {
-                leave(browser, for: other, step: step)
-            } else if target >= 0, target <= furthest(browser) {
-                slide(browser, to: target, from: here, step: step)
-            }
-            return true
         }
         // The glide after a stroke taken is the stroke's still: a swipe
         // between pages told as it ends is that same stroke (swiped).

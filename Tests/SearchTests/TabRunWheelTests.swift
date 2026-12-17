@@ -8,29 +8,26 @@ import XCTest
 /// opened past the right edge was out of a mouse's reach.
 @MainActor
 final class TabRunWheelTests: XCTestCase {
-    private func sideways(dx: CGFloat = 0, dy: CGFloat, precise: Bool = false, phase: NSEvent.Phase = [],
+    private func sideways(dx: CGFloat = 0, dy: CGFloat, phase: NSEvent.Phase = [],
                           sidebar: Bool = false, overflowing: Bool = true, overRun: Bool = true) -> Bool {
-        WheelSteps.sideways(dx: dx, dy: dy, precise: precise, phase: phase, momentum: [],
+        WheelSteps.sideways(dx: dx, dy: dy, phase: phase, momentum: [],
                             sidebar: sidebar, overflowing: overflowing, overRun: overRun)
     }
 
     func testAWheelOverAFullRunMovesItSideways() {
         XCTAssertTrue(sideways(dy: -1))
         XCTAssertTrue(sideways(dy: 3))
-        // A wheel its driver smooths into points, with no phase.
-        XCTAssertTrue(sideways(dy: -4, precise: true))
     }
 
     func testEverythingElseStaysAsItWas() {
-        // The run fits: the wheel brings spaces, as before.
         XCTAssertFalse(sideways(dy: -1, overflowing: false))
         // Past the run: the dot, the plus, the empty bar.
         XCTAssertFalse(sideways(dy: -1, overRun: false))
         // The column: its tabs scroll up and down already.
         XCTAssertFalse(sideways(dy: -1, sidebar: true))
         // A trackpad's stroke, with its phase, stays a stroke.
-        XCTAssertFalse(sideways(dy: -6, precise: true, phase: .changed))
-        XCTAssertFalse(sideways(dy: -6, precise: true, phase: .began))
+        XCTAssertFalse(sideways(dy: -6, phase: .changed))
+        XCTAssertFalse(sideways(dy: -6, phase: .began))
         // Already sideways (Shift, a tilt wheel): the run's own.
         XCTAssertFalse(sideways(dx: -3, dy: 0))
         XCTAssertFalse(sideways(dx: -3, dy: 1))
