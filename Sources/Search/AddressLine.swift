@@ -79,7 +79,9 @@ struct AddressLine: View {
         // The tab says when its address changes; the browser only which tab.
         if let tab = tab ?? browser.active {
             Shown(browser: browser, prefs: browser.prefs, tab: tab, pane: self.tab != nil,
-                  height: height, trailing: trailing, cardAtEnd: cardAtEnd, towardsWindow: towardsWindow).id(tab.id)
+                  height: height, trailing: trailing, cardAtEnd: cardAtEnd, towardsWindow: towardsWindow)
+                .id(tab.id)
+                .transition(.identity)
         }
     }
 
@@ -116,8 +118,8 @@ struct AddressLine: View {
         /// Read left to right whatever its letters, as the fields are: a host
         /// that starts with a right-to-left label otherwise turns the whole
         /// line around, and its labels read in another order.
-        private var shown: String {
-            let text = pageURL.map { Address.displayed($0, siteOnly: (prefs.siteOnlyAddress || arc) && tab.isWeb) } ?? ""
+        private func shown(_ url: URL) -> String {
+            let text = Address.displayed(url, siteOnly: (prefs.siteOnlyAddress || arc) && tab.isWeb)
             return text.allSatisfy(\.isASCII) ? text : "\u{200E}" + text
         }
 
@@ -135,7 +137,7 @@ struct AddressLine: View {
         }
 
         private var words: some View {
-            let text = address.isEmpty ? "Search or enter address" : shown
+            let text = pageURL.map(shown) ?? "Search or enter address"
             let size = arc ? ArcLook.title : bare ? 13 : 12
             return Text(text)
                 .font(.system(size: size, weight: bare && !arc ? .medium : .regular))
@@ -143,6 +145,8 @@ struct AddressLine: View {
                                  : address.isEmpty ? greys.faint : bare || prefs.highContrastText ? Palette.ink : greys.muted)
                 .lineLimit(1)
                 .truncationMode(.middle)
+                .transition(.identity)
+                .transaction { $0.animation = nil }
                 // Where it is drawn, for the bench (`columnscroll`). Test runs only.
                 .background {
                     if Store.testing {
@@ -183,6 +187,7 @@ struct AddressLine: View {
                 }
                 if editing {
                     AddressField(browser: browser, size: arc ? ArcLook.title : 12)
+                        .transition(.identity)
                 } else if arc {
                     label
                     Spacer(minLength: 0)
