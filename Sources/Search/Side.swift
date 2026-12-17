@@ -29,7 +29,7 @@ enum ArcLook {
     static let defaultWidth: CGFloat = 327
     static let card: CGFloat = 8
     static let cardRadius: CGFloat = 8
-    static let pitch: CGFloat = 17
+    static let pitch: CGFloat = 24
     static let libraryExtra: CGFloat = 60
     static let ease = Animation.easeInOut(duration: 0.15)
     static let accent = hex(0x83DFC9)

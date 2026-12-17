@@ -1740,19 +1740,23 @@ private struct SpaceButton: View {
 
     private var arcLabel: some View {
         Group {
-            if let emoji = space.emoji {
-                Text(emoji)
-                    .font(.system(size: 12))
-                    .compositingGroup()
-                    .saturation(current || hovering ? 1 : 0)
-                    .opacity(current || hovering ? 1 : 0.35)
-            } else {
+            if let number {
+                TabShortcutNumber(number: number, space: true)
+            } else if dot {
                 Circle()
-                    .fill(current ? ArcLook.glyph : ArcLook.dot)
-                    .frame(width: 5.5, height: 5.5)
+                    .fill(ArcLook.dot)
+                    .frame(width: 4, height: 4)
+            } else {
+                SpaceIcon(mark: space.mark)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(current ? (space.tint ?? ArcLook.accent) : ArcLook.glyph)
+                    .compositingGroup()
+                    .saturation(current ? 1 : 0)
+                    .opacity(current ? 1 : hovering ? 0.84 : 0.62)
             }
         }
-        .frame(minWidth: 6, idealWidth: ArcLook.pitch, maxWidth: ArcLook.pitch, minHeight: 26, maxHeight: 26)
+        .frame(minWidth: 12, idealWidth: ArcLook.pitch, maxWidth: ArcLook.pitch, minHeight: 26, maxHeight: 26)
+        .background(current ? ArcLook.live : ArcLook.hoverRow.opacity(hovering ? 1 : 0), in: RoundedRectangle(cornerRadius: 6))
         .contentShape(Rectangle())
     }
 
