@@ -29,7 +29,7 @@ enum ArcLook {
     static let defaultWidth: CGFloat = 327
     static let card: CGFloat = 8
     static let cardRadius: CGFloat = 8
-    static let pitch: CGFloat = 24
+    static let pitch: CGFloat = 22
     static let libraryExtra: CGFloat = 60
     static let ease = Animation.easeInOut(duration: 0.15)
     static let accent = hex(0x83DFC9)
@@ -525,7 +525,8 @@ struct SideBar: View {
                         AddressLine(browser: browser, height: prefs.arcLook ? ArcLook.pill : prefs.sideRow, towardsWindow: false,
                                     trailing: atAddress ? AnyView(ExtensionsAtAddress(browser: browser, width: width - gutter,
                                                                                      beside: true, shown: inColumn || onEdge || browser.folded)) : nil)
-                            .padding(.bottom, 6)
+                            .padding(.top, prefs.arcLook ? -2 : 0)
+                            .padding(.bottom, prefs.arcLook ? 8 : 6)
                             // Its suggestions hang over the rows below.
                             .zIndex(1)
                         if atAddress {

@@ -199,6 +199,7 @@ struct LibraryDoor: View {
                 .foregroundStyle(hovering ? ArcLook.ink : ArcLook.glyph)
                 .frame(width: 21, height: 21)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(hovering ? 0.09 : 0)))
+                .padding(.horizontal, 6)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

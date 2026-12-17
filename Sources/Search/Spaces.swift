@@ -1679,7 +1679,7 @@ struct NewSpaceButton: View {
             browser.askForSpace()
         } label: {
             Image(systemName: "plus")
-                .font(.system(size: 11, weight: browser.prefs.arcLook ? .light : .medium))
+                .font(.system(size: browser.prefs.arcLook ? 15 : 11, weight: browser.prefs.arcLook ? .regular : .medium))
                 .foregroundStyle(browser.prefs.arcLook ? ArcLook.glyph : hovering ? Palette.ink.opacity(0.7) : greys.muted)
                 .opacity(hovering || browser.prefs.arcLook ? 1 : 0.75)
                 .frame(minWidth: squeezes ? 20 : 26, idealWidth: 26, maxWidth: browser.prefs.arcLook ? 25 : 26, minHeight: 26, maxHeight: 26)
