@@ -14,17 +14,17 @@ enum ArcLook {
         Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }
 
-    static let row: CGFloat = 36
+    static let row: CGFloat = 39
     static let title: CGFloat = 14
     static let mark: CGFloat = 16
-    static let spacing: CGFloat = 8
-    static let inset: CGFloat = 10
-    static let lead: CGFloat = 9
-    static let pill: CGFloat = 34
-    static let fill: CGFloat = 32
+    static let spacing: CGFloat = 10
+    static let inset: CGFloat = 8
+    static let lead: CGFloat = 10
+    static let pill: CGFloat = 36
+    static let fill: CGFloat = 36
     static let radius: CGFloat = 7
-    static let tileHeight: CGFloat = 42
-    static let tileGap: CGFloat = 10
+    static let tileHeight: CGFloat = 47
+    static let tileGap: CGFloat = 8
     static let tileMinimum: CGFloat = 58
     static let defaultWidth: CGFloat = 327
     static let card: CGFloat = 8
