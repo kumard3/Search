@@ -33,6 +33,7 @@ struct PinFolder: Codable, Equatable, Identifiable {
     var items: [FeedItem]? = nil
     /// Index in the tab group palette. None is omitted, as in an older file.
     var color: Int? = nil
+    var icon: String? = nil
 
     var isLive: Bool { feed != nil }
 }
@@ -45,7 +46,7 @@ struct FeedItem: Codable, Equatable, Identifiable {
 }
 
 extension PinFolder {
-    private enum Keys: String, CodingKey { case id, name, parent, collapsed, feed, items, color }
+    private enum Keys: String, CodingKey { case id, name, parent, collapsed, feed, items, color, icon }
 
     /// Leniently, as TabGroup: a folder saved without its folded state is
     /// an open one, and a parent that doesn't read is the top.
@@ -56,6 +57,7 @@ extension PinFolder {
         parent = try? c.decodeIfPresent(UUID.self, forKey: .parent)
         collapsed = (try? c.decodeIfPresent(Bool.self, forKey: .collapsed)) ?? false
         color = try? c.decodeIfPresent(Int.self, forKey: .color)
+        icon = try? c.decodeIfPresent(String.self, forKey: .icon)
         feed = try? c.decodeIfPresent(URL.self, forKey: .feed)
         items = feed == nil ? nil : (try? c.decodeIfPresent([FeedItem].self, forKey: .items)) ?? nil
     }
@@ -422,11 +424,12 @@ enum PinTree {
                         continue
                     }
                     let id: UUID
-                    if let same = folders.first(where: { $0.parent == parent && !$0.isLive && $0.name.localizedCaseInsensitiveCompare(inner.title) == .orderedSame }) {
-                        id = same.id
+                    if let same = folders.firstIndex(where: { $0.parent == parent && !$0.isLive && $0.name.localizedCaseInsensitiveCompare(inner.title) == .orderedSame }) {
+                        id = folders[same].id
+                        if folders[same].icon == nil { folders[same].icon = inner.icon }
                     } else {
                         id = UUID()
-                        folders.append(PinFolder(id: id, name: inner.title, parent: parent, color: inner.color))
+                        folders.append(PinFolder(id: id, name: inner.title, parent: parent, color: inner.color, icon: inner.icon))
                     }
                     take(inner.items, parent: id, depth: depth + 1)
                 }

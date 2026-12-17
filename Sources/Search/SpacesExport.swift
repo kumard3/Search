@@ -61,6 +61,7 @@ enum SpacesExport {
         var name: String
         var parent: String?
         var color: Int?
+        var icon: String?
         /// A live folder's feed, and its posts as last fetched.
         var feed: String?
         var items: [Link]?
@@ -109,7 +110,7 @@ enum SpacesExport {
     @MainActor
     static func gather(_ space: SearchSpace, rows: [Session.Shape]) -> Space {
         let folders = PinFolders.folders(space.id).map { folder in
-            Folder(id: folder.id.uuidString, name: folder.name, parent: folder.parent?.uuidString, color: folder.color,
+            Folder(id: folder.id.uuidString, name: folder.name, parent: folder.parent?.uuidString, color: folder.color, icon: folder.icon,
                    feed: folder.feed?.absoluteString,
                    items: folder.feed == nil ? nil : (folder.items ?? []).map { Link(title: $0.title, url: $0.link.absoluteString) })
         }
@@ -293,7 +294,7 @@ enum SpacesExport {
                 guard seen.count < 64 else { return nil }
                 let items = nodes(in: folder.id, seen: seen.union([folder.id]))
                     + (folder.items ?? []).compactMap { item($0.title, $0.url) }.map(ArcSidebar.Node.item)
-                return items.isEmpty ? nil : .folder(.init(title: folder.name, items: items, color: folder.color))
+                return items.isEmpty ? nil : .folder(.init(title: folder.name, items: items, color: folder.color, icon: folder.icon))
             }
             let rows = space.pins.filter { pin in
                 pin.listed && (parent == nil ? pin.folder.map { !known.contains($0) } ?? true : pin.folder == parent)

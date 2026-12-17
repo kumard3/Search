@@ -26,6 +26,14 @@ final class ArcLookTests: XCTestCase {
         XCTAssertEqual(back.icon, "🫣")
     }
 
+    func testFolderIconsSurviveSavingAndImporting() throws {
+        let folder = PinFolder(id: UUID(), name: "Work", icon: "📁")
+        XCTAssertEqual(try JSONDecoder().decode(PinFolder.self, from: JSONEncoder().encode(folder)).icon, "📁")
+        let imported = ArcSidebar.Node.folder(.init(title: "Work", items: [], icon: "star"))
+        XCTAssertEqual(PinTree.fromArc([imported], into: []).folders.first?.icon, "star")
+        XCTAssertEqual(PinTree.fromArc([imported], into: [folder]).folders.first?.icon, "📁")
+    }
+
     func testPinColumnsAndOffByDefault() {
         XCTAssertEqual((1...9).map { ArcLook.columns($0, room: 307) }, [1, 2, 3, 4, 3, 3, 4, 4, 3])
         XCTAssertEqual(ArcLook.columns(8, room: 261), 3)

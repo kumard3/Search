@@ -4066,7 +4066,7 @@ struct SpaceHeading: View {
                     .rotationEffect(.degrees(folded ? 0 : 90))
                     .frame(width: 10)
             }
-            if arc {
+            if arc && space.icon == nil {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(ArcLook.muted)

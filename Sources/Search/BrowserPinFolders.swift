@@ -165,6 +165,13 @@ extension Browser {
         savePinFolders(folders)
     }
 
+    func setPinFolderIcon(_ id: UUID, to icon: String?) {
+        var folders = pinFolders
+        guard let at = folders.firstIndex(where: { $0.id == id }), folders[at].icon != icon else { return }
+        folders[at].icon = icon
+        savePinFolders(folders)
+    }
+
     /// Folded or opened, here and in every window.
     func setPinFolderFolded(_ id: UUID, _ folded: Bool) {
         var folders = pinFolders

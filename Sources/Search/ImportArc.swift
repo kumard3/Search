@@ -22,7 +22,12 @@ struct ArcSidebar: Equatable {
         var url: URL
         var name: String? = nil
     }
-    struct Folder: Equatable { var title: String; var items: [Node]; var color: Int? }
+    struct Folder: Equatable {
+        var title: String
+        var items: [Node]
+        var color: Int?
+        var icon: String?
+    }
     indirect enum Node: Equatable { case item(Item), folder(Folder) }
     struct Space: Equatable {
         var name: String
@@ -147,7 +152,13 @@ enum Arc {
                 if data["list"] != nil {
                     let inside = nodes(under: childID, depth: depth + 1)
                     guard !inside.isEmpty else { return nil }
-                    return .folder(.init(title: named(item["title"] as? String) ?? "Folder", items: inside))
+                    let name = named(item["title"] as? String) ?? "Folder"
+                    let list = data["list"] as? [String: Any]
+                    let custom = (item["customInfo"] ?? list?["customInfo"]) as? [String: Any]
+                    let iconType = custom?["iconType"] as? [String: Any]
+                    let emoji = iconType?["emoji_v2"] as? String
+                    let icon = (iconType?["icon"] as? String).map { symbol(emoji: nil, arcIcon: $0, name: name) }
+                    return .folder(.init(title: name, items: inside, icon: emoji ?? icon))
                 }
                 return nil
             }

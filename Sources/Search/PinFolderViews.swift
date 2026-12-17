@@ -22,6 +22,8 @@ struct PinFolderHeading: View {
     @State private var draft = ""
     @State private var hovering = false
     @State private var choosingColor = false
+    @State private var choosingIcon = false
+    @State private var iconDraft = ""
     @State private var spot = FolderPeek.Spot()
     @FocusState private var focused: Bool
 
@@ -35,7 +37,7 @@ struct PinFolderHeading: View {
     }
 
     /// The width a tab row gives its site's icon (SideRow's Mark).
-    private var mark: CGFloat { prefs.roomyTabs ? 17 : 15 }
+    private var mark: CGFloat { prefs.arcLook ? ArcLook.mark : prefs.roomyTabs ? 17 : 15 }
 
     private var editing: Bool { interactive && browser.editingPinFolder == folder.id }
 
@@ -44,7 +46,8 @@ struct PinFolderHeading: View {
             if compact { short } else { long }
         }
         .background(RoundedRectangle(cornerRadius: compact ? 6 : 9, style: .continuous)
-            .fill(target ? greys.wash : (hovering ? greys.hover : (compact ? greys.tile : .clear))))
+            .fill(target ? greys.wash : hovering ? (prefs.arcLook ? ArcLook.hoverRow : greys.hover) : (compact ? greys.tile : .clear))
+            .padding(.vertical, prefs.arcLook && !compact ? (ArcLook.row - ArcLook.fill) / 2 : 0))
         .contentShape(RoundedRectangle(cornerRadius: compact ? 6 : 9, style: .continuous))
         .onTapGesture { if interactive && !editing { browser.togglePinFolder(folder.id) } }
         .onHover { on in
@@ -55,6 +58,8 @@ struct PinFolderHeading: View {
         // Only while it can open: off, the heading is what it always was.
         .background { if measured { FolderPeek.Holder(spot: spot) } }
         .onDisappear { if measured { FolderPeek.gone(folder.id, from: browser) } }
+        .onAppear { if prefs.arcLook, interactive { Bench.arcHover("folder:\(folder.name)") { hovering = $0 } } }
+        .animation(prefs.arcLook ? ArcLook.ease : Motion.quick, value: hovering)
         .contextMenu { if interactive { menu } }
         .popover(isPresented: $choosingColor,
                  hangingFrom: prefs.sidePosition == .right ? .leading : .trailing) {
@@ -62,6 +67,17 @@ struct PinFolderHeading: View {
                 browser.setPinFolderColor(folder.id, to: $0)
             }
             .padding(16)
+        }
+        .popover(isPresented: $choosingIcon,
+                 hangingFrom: prefs.sidePosition == .right ? .leading : .trailing) {
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("Emoji or SF Symbol name", text: $iconDraft)
+                    .onSubmit(saveIcon)
+                Button("Save", action: saveIcon)
+                    .disabled(!validIcon)
+            }
+            .frame(width: 200)
+            .padding(12)
         }
         .accessibilityLabel(folder.name)
         .accessibilityValue(folder.paletteIndex.map { Spaces.colourNames[$0] } ?? "")
@@ -94,30 +110,40 @@ struct PinFolderHeading: View {
     }
 
     private var long: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "chevron.right")
-                .font(.system(size: prefs.roomyTabs ? 9.5 : 8.5, weight: .semibold))
-                .rotationEffect(.degrees(folder.collapsed ? 0 : 90))
-                .frame(width: 10)
-            HStack(spacing: 8) {
-                // The folder where a tab's icon is, as large; its name as a tab's title.
-                Image(systemName: glyph)
+        HStack(spacing: prefs.arcLook ? ArcLook.spacing : 8) {
+            if !prefs.arcLook || (folder.icon == nil && !folder.isLive) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: prefs.arcLook || prefs.roomyTabs ? 9.5 : 8.5, weight: .semibold))
+                    .rotationEffect(.degrees(folder.collapsed ? 0 : 90))
+                    .frame(width: prefs.arcLook ? mark : 10)
+            }
+            if !prefs.arcLook || folder.icon != nil || folder.isLive {
+                SpaceIcon(mark: folder.icon ?? glyph)
                     .font(.system(size: mark * 0.8))
                     .foregroundStyle(folder.paletteIndex.map { Spaces.colours[$0] } ?? titleColour(hovering: false))
                     .frame(width: mark, height: mark)
-                if editing {
-                    field
-                } else {
-                    Text(folder.name)
-                        .font(.system(size: prefs.sideTitle, weight: .medium))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
+            }
+            if editing {
+                field
+            } else {
+                Text(folder.name)
+                    .font(.system(size: prefs.sideTitle, weight: prefs.arcLook ? .semibold : .medium))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
             Spacer(minLength: 0)
+            if prefs.arcLook && hovering && !editing {
+                Menu { menu } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold))
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel("Folder actions")
+            }
         }
         .foregroundStyle(titleColour(hovering: false))
-        .padding(.horizontal, 10)
+        .padding(.horizontal, prefs.arcLook ? ArcLook.lead : 10)
         .padding(.leading, CGFloat(depth) * Self.indent)
         .frame(height: Self.height(prefs, compact: false))
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,6 +178,7 @@ struct PinFolderHeading: View {
     /// Soft grey by default; full ink with Settings › Appearance › Tabs ›
     /// High contrast text, as a tab's title is.
     private func titleColour(hovering: Bool) -> Color {
+        if prefs.arcLook { return ArcLook.muted }
         if prefs.highContrastText { return Palette.ink }
         return hovering ? Palette.ink.opacity(0.7) : Palette.muted
     }
@@ -177,12 +204,28 @@ struct PinFolderHeading: View {
         browser.editingPinFolder = nil
     }
 
+    private var validIcon: Bool {
+        let icon = iconDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return icon.isEmpty || Spaces.emoji(icon) != nil || NSImage(systemSymbolName: icon, accessibilityDescription: nil) != nil
+    }
+
+    private func saveIcon() {
+        guard validIcon else { return }
+        let icon = iconDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        browser.setPinFolderIcon(folder.id, to: icon.isEmpty ? nil : icon)
+        choosingIcon = false
+    }
+
     @ViewBuilder
     private var menu: some View {
         let folders = browser.pinFolders
         Button("Rename Folder") { browser.editingPinFolder = folder.id }
         Button(folder.collapsed ? "Expand Folder" : "Collapse Folder") { browser.togglePinFolder(folder.id) }
         Button("Colour…") { choosingColor = true }
+        Button("Icon…") {
+            iconDraft = folder.icon ?? ""
+            choosingIcon = true
+        }
         if folder.isLive {
             Button("Refresh") { LiveFolders.refresh(folder.id, in: browser.spaceID) }
         } else {
