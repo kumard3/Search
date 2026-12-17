@@ -20,7 +20,7 @@ enum ArcLook {
     static let spacing: CGFloat = 6
     static let inset: CGFloat = 6
     static let lead: CGFloat = 7
-    static let pill: CGFloat = 28
+    static let pill: CGFloat = 34
     static let fill: CGFloat = 24
     static let radius: CGFloat = 10
     static let tileHeight: CGFloat = 42

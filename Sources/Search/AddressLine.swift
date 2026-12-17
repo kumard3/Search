@@ -96,6 +96,7 @@ struct AddressLine: View {
         @Environment(\.greys) private var greys
         @State private var frame: CGRect = .zero
         @State private var hovered = false
+        @FocusState private var focusedAccessory: String?
         /// Where the site's room is, for centring it on the window.
         @State private var middle: CGRect = .zero
         /// How wide the site and its link are, in that room.
@@ -134,8 +135,10 @@ struct AddressLine: View {
         }
 
         private var words: some View {
-            Text(address.isEmpty ? (arc ? "Search or Enter URL..." : "Search or enter address") : shown)
-                .font(.system(size: arc ? ArcLook.title : bare ? 13 : 12, weight: bare && !arc ? .medium : .regular))
+            let text = address.isEmpty ? "Search or enter address" : shown
+            let size = arc ? ArcLook.title : bare ? 13 : 12
+            return Text(text)
+                .font(.system(size: size, weight: bare && !arc ? .medium : .regular))
                 .foregroundStyle(arc ? (address.isEmpty ? ArcLook.placeholder : ArcLook.host)
                                  : address.isEmpty ? greys.faint : bare || prefs.highContrastText ? Palette.ink : greys.muted)
                 .lineLimit(1)
@@ -145,8 +148,9 @@ struct AddressLine: View {
                     if Store.testing {
                         Color.clear
                             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { label in
-                                let wants = NSAttributedString(string: address.isEmpty ? "Search or enter address" : shown,
-                                                               attributes: [.font: NSFont.systemFont(ofSize: bare ? 13 : 12, weight: bare ? .medium : .regular)]).size().width
+                                let wants = NSAttributedString(string: text, attributes: [
+                                    .font: NSFont.systemFont(ofSize: size, weight: bare && !arc ? .medium : .regular)
+                                ]).size().width
                                 AddressLine.drawn = (label, wants)
                             }
                     }
@@ -183,8 +187,12 @@ struct AddressLine: View {
                     label
                     Spacer(minLength: 0)
                     if tab.isWeb {
-                        button("link", help: "Copy Address") { browser.copyAddress(of: tab) }
-                        siteSettings
+                        HStack(spacing: 2) {
+                            button("link", help: "Copy Address") { browser.copyAddress(of: tab) }
+                            siteSettings
+                        }
+                        .opacity(hovered || focusedAccessory != nil ? 1 : 0)
+                        .allowsHitTesting(hovered || focusedAccessory != nil)
                     }
                 } else {
                     // Show only the site, as Arc with Show Full URLs off: the
@@ -214,8 +222,8 @@ struct AddressLine: View {
                 }
             }
             .font(.system(size: 12))
-            .padding(.leading, arc ? 9 : 10)
-            .padding(.trailing, arc ? (editing || !tab.isWeb ? 9 : 3) : editing || !tab.isWeb ? 10 : 4)
+            .padding(.leading, arc ? 12 : 10)
+            .padding(.trailing, arc ? (editing || !tab.isWeb ? 12 : 5) : editing || !tab.isWeb ? 10 : 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: height)
             // With Show only the site, Arc's bare line: the site on the
@@ -292,18 +300,13 @@ struct AddressLine: View {
         private func button(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
                 Image(systemName: symbol)
-                    .font(.system(size: arc ? 10 : 11, weight: .medium))
+                    .font(.system(size: arc ? 12 : 11, weight: .medium))
                     .foregroundStyle(arc ? ArcLook.glyph : greys.muted)
-                    .frame(width: arc ? 14 : 22, height: arc ? 14 : 22)
-                    .overlay {
-                        if arc && symbol != "link" {
-                            RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(ArcLook.glyph, lineWidth: 1)
-                        }
-                    }
-                    .padding(arc ? 2 : 0)
+                    .frame(width: arc ? 24 : 22, height: arc ? 24 : 22)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .focused($focusedAccessory, equals: symbol)
             .help(help)
         }
     }
