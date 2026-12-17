@@ -371,6 +371,9 @@ final class LittleWindow: NSObject, NSWindowDelegate {
                     current: id, host: id,
                     pick: { LittleWindow.commit(picking: $0) }
                 )
+            }
+            .overlay(alignment: .bottom) {
+                if let browser = tab.delegate as? Browser { LittleAsk(browser: browser, tab: id) }
             })
         // Back from the page it opened on is back to before it opened: a
         // swipe closes it (see PageView.leave).
@@ -1205,6 +1208,21 @@ private struct LittleToast: View {
         .padding(.bottom, 24)
         .animation(Motion.settle, value: note.text)
         .allowsHitTesting(false)
+    }
+}
+
+struct LittleAsk: View {
+    @ObservedObject var browser: Browser
+    let tab: Tab.ID
+
+    var body: some View {
+        if let ask = browser.asking, browser.askingTab == tab {
+            Group {
+                if ask.screen { ScreenQuestion(browser: browser, ask: ask) }
+                else { CaptureQuestion(browser: browser, ask: ask) }
+            }
+            .padding(12)
+        }
     }
 }
 

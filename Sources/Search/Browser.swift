@@ -2659,6 +2659,7 @@ final class Browser: NSObject, ObservableObject {
     /// refuses the card, as the screen's does: Allow must never reach a page
     /// you are no longer looking at.
     private weak var decideTab: Tab?
+    var askingTab: Tab.ID? { decideTab?.id }
     /// WebKit's screen-sharing answers: deny (0), screen (1), window (2).
     private var decideDisplay: ((Int) -> Void)?
     private weak var displayTab: Tab?
@@ -12429,7 +12430,7 @@ extension Browser: WKNavigationDelegate, WKUIDelegate {
             decide = decisionHandler
             // A peek's own page, which isn't in the row: its question goes
             // when it does, or when it is hidden (see followPeek).
-            decideTab = tab(for: webView) ?? peekPage(of: webView)
+            decideTab = tab(for: webView) ?? peekPage(of: webView) ?? littleTab(for: webView)
             askedAbout = shy ? "" : key
             askedRevision = shy ? nil : revision
             asking = CaptureAsk(host: host, wants: wants)
