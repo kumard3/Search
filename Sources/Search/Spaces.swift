@@ -1690,7 +1690,7 @@ struct NewSpaceButton: View {
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .modifier(SpaceButtonPress(snappy: browser.prefs.snappySpaces && !Motion.reduced))
-        .help("New Space")
+        .arcHelp(browser.prefs.arcLook, "New Space", nil, plain: "New Space", hovered: hovering)
         .accessibilityLabel("New Space")
         .onHover { hovering = $0 }
         .onAppear { if browser.prefs.arcLook { Bench.arcHover("plus") { hovering = $0 } } }
@@ -1824,12 +1824,14 @@ private struct SpaceButton: View {
         }
         .modifier(SpaceButtonPress(snappy: browser.prefs.snappySpaces && !Motion.reduced))
         .background(AnchorView(anchor: anchor))
-        .onHover { on in
-            hovering = on
-            if dots || arc { SpaceTip.hover(on, space: space, number: index < 9 ? index + 1 : nil, arc: arc, over: anchor.view, beside: vertical) }
-        }
+        .onHover(perform: hover)
         .onDisappear { if hovering { SpaceTip.hover(false, space: space, number: nil, arc: arc, over: nil, beside: vertical) } }
-        .onAppear { if arc, index == 1 { Bench.arcHover("space") { hovering = $0 } } }
+        .onAppear {
+            if arc {
+                Bench.arcHover("space:\(index + 1)", hover)
+                if index == 1 { Bench.arcHover("space", hover) }
+            }
+        }
         .animation(arc ? ArcLook.ease : Motion.quick, value: hovering)
         .animation(Motion.quick, value: current)
         .animation(Motion.quick, value: dots)
@@ -1872,6 +1874,11 @@ private struct SpaceButton: View {
             })
         }
     }
+
+    private func hover(_ on: Bool) {
+        hovering = on
+        if dots || arc { SpaceTip.hover(on, space: space, number: index < 9 ? index + 1 : nil, arc: arc, over: anchor.view, beside: vertical) }
+    }
 }
 
 /// A plain view behind a space's button, to say where it is in the window.
@@ -1880,7 +1887,7 @@ final class TipAnchor {
     weak var view: NSView?
 }
 
-private struct AnchorView: NSViewRepresentable {
+struct AnchorView: NSViewRepresentable {
     let anchor: TipAnchor
 
     /// Clicks go through to the button.
@@ -1993,7 +2000,7 @@ enum SpaceTip {
                     withAnimation(Motion.timed(.easeOut(duration: 0.2))) {
                         tip.id = space.id
                         tip.name = space.name
-                        tip.emoji = space.emoji
+                        tip.profile = Profiles.shared.profile(space.profile ?? Profile.personalID).name
                         tip.number = number
                         tip.arc = arc
                         tip.along = along
@@ -2008,7 +2015,7 @@ enum SpaceTip {
                 tip.side = side
                 tip.id = space.id
                 tip.name = space.name
-                tip.emoji = space.emoji
+                tip.profile = Profiles.shared.profile(space.profile ?? Profile.personalID).name
                 tip.number = number
                 tip.arc = arc
                 tip.along = along
@@ -2067,7 +2074,7 @@ final class SpaceTipModel: ObservableObject {
     @Published var shown = false
     @Published var id: UUID?
     @Published var name = ""
-    @Published var emoji: String?
+    @Published var profile = ""
     @Published var number: Int?
     @Published var arc = false
     /// The middle of the button pointed at, along the row, from the
@@ -2136,23 +2143,22 @@ private struct SpaceTipLabel: View {
                 .foregroundStyle(ArcLook.ink)
                 .lineLimit(1)
                 .fixedSize()
-            if let emoji = tip.emoji { Text(emoji).font(.system(size: 12)) }
+            if !tip.profile.isEmpty {
+                Text(tip.profile)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(ArcLook.accent)
+                    .padding(.horizontal, 6)
+                    .frame(height: 18)
+                    .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 4))
+            }
             if let number = tip.number {
-                HStack(spacing: 3) {
-                    ForEach(["\u{2303}", "\(number)"], id: \.self) { key in
-                        Text(key)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(ArcLook.ink)
-                            .frame(minWidth: 18, minHeight: 18)
-                            .background(ArcLook.muted.opacity(0.45), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    }
-                }
+                ArcKeycaps(keys: (ShortcutStore.shared.display("spaces.\(number)") ?? "⌃\(number)").map(String.init))
             }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(ArcLook.hex(0x1F1D2E), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ArcLook.line, lineWidth: 1))
+        .background(ArcLook.hex(0x182A2E), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(ArcLook.line, lineWidth: 1))
         .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
         .padding(Self.air)
     }

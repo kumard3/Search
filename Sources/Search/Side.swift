@@ -56,7 +56,7 @@ enum ArcLook {
     static let line = hex(0x35484D)
     static let clear = hex(0xADC1C1)
     static let dot = hex(0x687C80)
-    static let hoverRow = Color.white.opacity(0.055)
+    static let hoverRow = Color.white.opacity(0.08)
 
     static func columns(_ count: Int, room: CGFloat) -> Int {
         guard count > 1 else { return 1 }
@@ -2729,7 +2729,7 @@ struct SideBar: View {
         // Opened over the page from the icons, the plus stays in their
         // column, as the tiles do (idea 1604).
         .frame(width: titled ? Metrics.iconColumn - 20 : nil)
-        .shortcutHelp("New Tab", "file.newTab")
+        .arcHelp(prefs.arcLook, "New Tab", "file.newTab", plain: "New Tab")
         // The column's menu on a right-click, as round it.
         .overlay { RightClick(menu: columnMenu) }
         // Where it is drawn, for the bench (`columnscroll`). Test runs only.
@@ -3809,7 +3809,7 @@ private struct SideRow: View, Equatable {
                         // does (idea 1412).
                         Image(systemName: RowCross.symbol(pinned: tab.pin != nil, deletes: prefs.pinCrossDeletes))
                             .font(.system(size: prefs.arcLook ? 12 : 8, weight: .semibold))
-                            .foregroundStyle(Palette.muted)
+                            .foregroundStyle(prefs.arcLook ? ArcLook.glyph : Palette.muted)
                             .frame(width: prefs.arcLook ? 20 : 15, height: prefs.arcLook ? 20 : 15)
                             .background(Palette.ink.opacity(prefs.arcLook ? 0 : 0.07), in: Circle())
                             .transition(.opacity)
@@ -4205,7 +4205,7 @@ struct Door: View {
         .overlay { if held != nil || alternate != nil { RightClick(menu: held, alternate: alternate) } }
         .onHover { hovering = $0 }
         .onAppear { if arc { Bench.arcHover("door:\(icon)") { hovering = $0 } } }
-        .arcHelp(arc, ArcLook.tipTitle(help), shortcut ?? ArcLook.tipKey(help), plain: help)
+        .arcHelp(arc, ArcLook.tipTitle(help), shortcut ?? ArcLook.tipKey(help), plain: help, hovered: hovering)
         .animation(arc ? ArcLook.ease : Motion.quick, value: hovering)
         .animation(Motion.quick, value: on)
     }
@@ -4462,9 +4462,9 @@ struct ArcKeycaps: View {
             ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
                 Text(key)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(ArcLook.hex(0x1C1B4A))
+                    .foregroundStyle(ArcLook.accent)
                     .frame(minWidth: 18, minHeight: 18)
-                    .background(ArcLook.hex(0xD9D8F8), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 4))
             }
         }
     }
@@ -4475,13 +4475,13 @@ struct ArcTipPill: View {
     var keys: [String] = []
     var body: some View {
         HStack(spacing: 6) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).fixedSize()
+            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(ArcLook.ink).fixedSize()
             if !keys.isEmpty { ArcKeycaps(keys: keys) }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(ArcLook.hex(0x1C1B4A), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+        .background(ArcLook.hex(0x182A2E), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(ArcLook.line))
         .fixedSize()
     }
 }
@@ -4490,36 +4490,86 @@ struct ArcTip: ViewModifier {
     let title: String
     let keys: [String]
     var beside = false
-    @State private var shown = false
-    @State private var pending: DispatchWorkItem?
+    var hovered: Bool?
+    @State private var anchor = TipAnchor()
+    @State private var token = UUID()
+    @State private var pending: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         content
+            .background(AnchorView(anchor: anchor))
             .onHover { inside in
-                pending?.cancel()
-                guard inside else { return shown = false }
-                let work = DispatchWorkItem { withAnimation(ArcLook.ease) { shown = true } }
-                pending = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+                if hovered == nil { hover(inside) }
             }
-            .overlay(alignment: .topLeading) {
-                if shown {
-                    ArcTipPill(title: title, keys: keys)
-                        .offset(x: beside ? 30 : 10, y: beside ? -2 : 30)
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
-                }
-            }
-            .zIndex(shown ? 10 : 0)
+            .onChange(of: hovered) { _, on in hover(on == true) }
+            .onDisappear { hover(false) }
+            .accessibilityHint(title)
+    }
+
+    private func hover(_ on: Bool) {
+        pending?.cancel()
+        SidebarTooltip.hide(token)
+        guard on, !title.isEmpty else { return }
+        pending = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, let view = anchor.view else { return }
+            SidebarTooltip.show(ArcTipPill(title: title, keys: keys), owner: token, from: view, beside: beside)
+        }
+    }
+}
+
+@MainActor
+private enum SidebarTooltip {
+    private static var panel: NSPanel?
+    private static var owner: UUID?
+
+    static func show(_ tip: ArcTipPill, owner: UUID, from view: NSView, beside: Bool) {
+        guard let window = view.window, window.isVisible, let screen = window.screen else { return }
+        let panel = self.panel ?? makePanel()
+        let host = NSHostingView(rootView: tip)
+        let size = host.fittingSize
+        let bounds = screen.visibleFrame
+        let anchor = window.convertToScreen(view.convert(view.bounds, to: nil))
+        let x = beside ? anchor.maxX + 5 : anchor.midX - size.width / 2
+        let above = anchor.midY < window.frame.midY
+        let y = beside ? anchor.midY - size.height / 2 : above ? anchor.maxY + 5 : anchor.minY - size.height - 5
+        let origin = CGPoint(x: min(max(x, bounds.minX), bounds.maxX - size.width),
+                             y: min(max(y, bounds.minY), bounds.maxY - size.height))
+        panel.contentView = host
+        panel.setFrame(CGRect(origin: origin, size: size), display: true)
+        if panel.parent !== window {
+            panel.parent?.removeChildWindow(panel)
+            window.addChildWindow(panel, ordered: .above)
+        }
+        panel.orderFront(nil)
+        self.panel = panel
+        self.owner = owner
+    }
+
+    static func hide(_ owner: UUID) {
+        guard self.owner == owner, let panel else { return }
+        panel.parent?.removeChildWindow(panel)
+        panel.orderOut(nil)
+        self.owner = nil
+    }
+
+    private static func makePanel() -> NSPanel {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = true
+        return panel
     }
 }
 
 extension View {
     @MainActor
-    func arcHelp(_ arc: Bool, _ title: String, _ id: String?, beside: Bool = false, plain: String) -> some View {
+    func arcHelp(_ arc: Bool, _ title: String, _ id: String?, beside: Bool = false, plain: String, hovered: Bool? = nil) -> some View {
         Group {
             if arc {
-                modifier(ArcTip(title: title, keys: id.flatMap { ShortcutStore.shared.display($0) }.map { $0.map(String.init) } ?? [], beside: beside))
+                modifier(ArcTip(title: title, keys: id.flatMap { ShortcutStore.shared.display($0) }.map { $0.map(String.init) } ?? [], beside: beside, hovered: hovered))
             } else {
                 shortcutHelp(plain, id)
             }
