@@ -67,10 +67,10 @@ def main():
         p = opened["page"]
 
         # ---- fill: text, a list, a radio, checkboxes, then sent
-        h = {k: handle(o, k) for k in ('"First name"', '"Last name"', '"Email"', '"Password"', '"Country"', 'radio "Pro"',
+        h = {k: handle(o, k) for k in ('"First name"', '"Last name"', '"Email"', '"Password"', 'select "Country', 'radio "Pro"',
                                          '"Send me the newsletter"', '"I accept')}
         y, err = a.tool("fill", page=p, fields={h['"First name"']: "Ada", h['"Last name"']: "Lovelace", h['"Email"']: "ada@example.org",
-                                                h['"Password"']: "s3cret-pw-77", h['"Country"']: "Japan",
+                                                h['"Password"']: "s3cret-pw-77", h['select "Country']: "Japan",
                                                 h['radio "Pro"']: True, h['"Send me the newsletter"']: False,
                                                 h['"I accept']: True}, submit=True)
         t.ok("fill fills eight fields", not err and y.get("filled") == 8 and not y.get("unverified"), y)

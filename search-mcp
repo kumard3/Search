@@ -32,7 +32,7 @@ handle, by the words they say, or by a CSS selector; only what read steps
 ask for comes back.
 
     search-mcp --world NAME    a test world's Search (SEARCH_PROBE=NAME)
-    search-mcp --space NAME    work in that space, its window brought forward
+    search-mcp --space NAME    work in that space without bringing its window forward
     search-mcp --profile NAME  work in that profile (its home space, without --space)
 """
 

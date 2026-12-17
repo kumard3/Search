@@ -774,7 +774,7 @@ enum Browsers {
     }
 
     /// A window around `browser`, made here rather than by SwiftUI.
-    static func open(_ browser: Browser, frame: NSRect?, foreground: Bool = true) {
+    static func open(_ browser: Browser, frame: NSRect?, foreground: Bool = true, order: Bool = true) {
         let popup = browser.isPopup
         let host = Self.host(for: browser)
         // A new window from one in full screen: in full screen of its own,
@@ -818,6 +818,7 @@ enum Browsers {
         // to report: told first, a popup's windows.update and getCurrent met
         // a window with no frame and no NSWindow behind it (#408, lulkebit).
         register(browser)
+        guard order else { return }
         Bench.keepOff(window)
         // One of a merged window: never animated in or out, and one tucked
         // behind another profile's stays out of sight (see OneWindow.swift).

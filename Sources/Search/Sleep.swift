@@ -131,7 +131,7 @@ extension Browser {
         let now = Date()
         // The rows of the other spaces too: parked is not the same as used.
         let idle = (tabs + parkedTabs)
-            .filter { leftLongEnough($0, wait, pressed: given != nil, now: now) && awake(because: $0) == nil }
+            .filter { !$0.agent && leftLongEnough($0, wait, pressed: given != nil, now: now) && awake(because: $0) == nil }
             .sorted { $0.touched < $1.touched }
         // One after another, not all at once: each is pictured at the screen's
         // pixels first, and under memory pressure every idle tab pictured
@@ -256,12 +256,21 @@ extension Browser {
             if !(byHand && kept == "pinned") { return kept }
             if mayNotify(tab) { return "pinned, and its site may send notifications" }
         }
-        if tab.bench { return "a bench tab" }
+        if tab.bench, !tab.agent { return "a bench tab" }
+        if tab.agent, AgentControl.shared.isUsing(tab) { return "an agent is using it" }
         if tab.isBlank { return "blank" }
         if tab.asleep { return "already asleep" }
         guard tab.built != nil else { return "no page" }
         if tab.loading { return "still loading" }
         return busy(tab)
+    }
+
+    nonisolated static let agentSleepAfter: TimeInterval = 120
+
+    func agentMaySleep(_ tab: Tab, after wait: TimeInterval = Browser.agentSleepAfter,
+                       now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        tab.agent && tab.built != nil && !tab.asleep && !visibleTabIDs.contains(tab.id)
+            && !AgentControl.shared.isUsing(tab) && now - tab.agentLastUsed >= wait
     }
 
     func keepsAwake(_ tab: Tab) -> Bool {
