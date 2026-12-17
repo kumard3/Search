@@ -36,6 +36,9 @@ struct Page: View {
     /// The window, for a tab showing one of Search's own pages, which are
     /// drawn here in the web page's place (see InternalPages.swift).
     var browser: Browser?
+    @ObservedObject private var dev = DevMode.shared
+
+    private var devTop: CGFloat { browser?.prefs.arcLook == true && dev.isOn(tab) ? ArcDevBar.height : 0 }
 
     var body: some View {
         ZStack {
@@ -56,7 +59,7 @@ struct Page: View {
             // the stage was never told to take it back when it landed, and
             // the tab stayed empty. Nothing, then the page, is a change.
             if holdsPage {
-                WebStage(page: !tab.isWeb || tab.asleep || tab.floating ? nil : tab.web, corner: corner)
+                WebStage(page: !tab.isWeb || tab.asleep || tab.floating ? nil : tab.web, corner: corner, top: devTop)
             }
 
             if let page = tab.page, let browser {

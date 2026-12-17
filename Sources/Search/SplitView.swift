@@ -318,7 +318,7 @@ private struct PaneLayers: View {
         // (PaneStage.showPairing).
         .overlay(alignment: .topTrailing) { whose }
         .overlay(alignment: .bottomTrailing) {
-            if focused { DevBar(browser: browser, tab: tab) }
+            if focused { DevBarSlot(browser: browser, tab: tab) }
         }
         .animation(Motion.quick, value: hovered)
         .background { SplitDropZone(browser: browser, tab: tab, kind: .stage) }

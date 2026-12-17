@@ -136,6 +136,26 @@ extension Browser {
     }
 }
 
+struct DevBarSlot: View {
+    let browser: Browser
+    @ObservedObject var tab: Tab
+    var corner: CGFloat = 0
+    @ObservedObject private var mode = DevMode.shared
+    @ObservedObject private var prefs = Shared.prefs
+
+    var body: some View {
+        if prefs.arcLook {
+            if mode.isOn(tab), tab.pageAddress != nil {
+                ArcDevBar(browser: browser, tab: tab, corner: corner)
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+        } else {
+            DevBar(browser: browser, tab: tab)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        }
+    }
+}
+
 /// The bar, over the page's bottom corner while its site is in Developer
 /// Mode: the whole address, then the tools.
 struct DevBar: View {
@@ -226,5 +246,102 @@ struct DevBar: View {
         .buttonStyle(.plain)
         .help(shown)
         .accessibilityLabel(help)
+    }
+}
+
+/// Arc's Developer Mode bar: a striped band across the page's top, the page
+/// pushed down under it.
+struct ArcDevBar: View {
+    static let height: CGFloat = 38
+    let browser: Browser
+    @ObservedObject var tab: Tab
+    var corner: CGFloat = 0
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Image(systemName: tab.pageAddress?.scheme == "https" ? "lock.fill" : "lock.open.fill")
+                .font(.system(size: 10, weight: .semibold))
+                .frame(width: 14)
+                .padding(.leading, 14)
+            Text(tab.pageAddress?.absoluteString ?? "")
+                .font(.system(size: 11, design: .monospaced))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+                .padding(.leading, 8)
+            Spacer(minLength: 12)
+            tool("link", "Copy URL", "tabs.copyAddress") { browser.copyAddress(of: tab) }
+            rule
+            tool("rectangle.portrait.on.rectangle.portrait", "Capture Full Page", nil) { browser.captureFullPage() }
+            tool("camera", "Take Screenshot", nil) { browser.toggleSnap() }
+            rule
+            tool("terminal", "Toggle Console", "view.console") { browser.showConsole() }
+            tool("globe", "Toggle Network Panel", "view.network") { browser.showWebNetwork() }
+            tool("scope", "Inspect Element", "view.inspect") { browser.inspectElement() }
+            rule
+            tool("puzzlepiece.extension", "Extensions", nil) { _ = browser.show(InternalPage(.settings, "extensions")) }
+            tool("rectangle.split.2x1", "Split View Options", nil) { browser.openInSplit(tab) }
+                .padding(.trailing, 8)
+        }
+        .foregroundStyle(.white)
+        .frame(height: Self.height)
+        .background(ArcDevStripes())
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: corner, topTrailingRadius: corner, style: .continuous))
+        .onAppear { inset(Self.height) }
+        .onDisappear { inset(0) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("developer-mode-bar")
+    }
+
+    private func inset(_ top: CGFloat) {
+        guard #available(macOS 26, *), let web = tab.built, web.obscuredContentInsets.top != top else { return }
+        web.obscuredContentInsets = NSEdgeInsets(top: top, left: 0, bottom: 0, right: 0)
+    }
+
+    private var rule: some View {
+        Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 16).padding(.horizontal, 6)
+    }
+
+    private func tool(_ symbol: String, _ title: String, _ id: String?, action: @escaping () -> Void) -> some View {
+        ArcDevTool(symbol: symbol, action: action)
+            .arcHelp(true, title, id, plain: title)
+            .accessibilityLabel(title)
+    }
+}
+
+private struct ArcDevTool: View {
+    let symbol: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .regular))
+                .frame(width: 26, height: 26)
+                .background(.white.opacity(hovering ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 1)
+        .onHover { on in withAnimation(ArcLook.ease) { hovering = on } }
+    }
+}
+
+private struct ArcDevStripes: View {
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(ArcLook.hex(0x3E43CA)))
+            var x: CGFloat = -size.height
+            while x < size.width {
+                var band = Path()
+                band.move(to: CGPoint(x: x, y: size.height))
+                band.addLine(to: CGPoint(x: x + size.height, y: 0))
+                band.addLine(to: CGPoint(x: x + size.height + 11, y: 0))
+                band.addLine(to: CGPoint(x: x + 11, y: size.height))
+                context.fill(band, with: .color(.white.opacity(0.025)))
+                x += 22
+            }
+        }
     }
 }

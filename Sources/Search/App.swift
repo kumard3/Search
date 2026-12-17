@@ -903,7 +903,7 @@ struct ContentView: View {
                     }
                 }
                 // Developer Mode's bar, for a site in it (DevMode.swift).
-                .overlay(alignment: .bottomTrailing) { DevBar(browser: browser, tab: tab) }
+                .overlay { DevBarSlot(browser: browser, tab: tab, corner: cardCorner) }
                 .overlay(alignment: .topTrailing) {
                     if browser.finding {
                         FindBar(browser: browser)
