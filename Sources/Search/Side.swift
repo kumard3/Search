@@ -143,6 +143,7 @@ struct SideBar: View {
     @State private var onEdge = false
     /// Counts the times the edge was let go (see ResizeEdgeCursor.release).
     @State private var letGo = 0
+    @GestureState private var pulling = false
 
     /// A pin, picked up out of the grid — a separate state from the loose
     /// rows above, since the two gestures never happen at once but move on
@@ -817,8 +818,18 @@ struct SideBar: View {
             .contentShape(Rectangle())
             .resizeEdge(release: letGo) { over in onEdge = over }
             .offset(x: onFrame ? 0 : onRight ? -Metrics.cardGap : Metrics.cardGap)
+            .onChange(of: pulling) { _, now in
+                // A pull macOS called off never reaches onEnded; the page stayed laid out at the least width.
+                guard !now, live != nil else { return }
+                if let live { prefs.sideWidth = live }
+                live = nil
+                grabbed = nil
+                letGo += 1
+                onDrag(nil)
+            }
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .updating($pulling) { _, state, _ in state = true }
                     .onChanged { value in
                         // Held, the page under the pointer never takes the
                         // cursor back.
