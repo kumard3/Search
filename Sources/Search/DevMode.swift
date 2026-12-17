@@ -170,9 +170,7 @@ struct DevBar: View {
     @ObservedObject private var prefs = Shared.prefs
 
     var body: some View {
-        if mode.isOn(tab), let url = tab.pageAddress, prefs.arcLook {
-            arcBar(url)
-        } else if mode.isOn(tab), let url = tab.pageAddress {
+        if mode.isOn(tab), let url = tab.pageAddress {
             let noCache = mode.skipsCache(url)
             HStack(spacing: 2) {
                 Image(systemName: "chevron.left.forwardslash.chevron.right")
@@ -200,79 +198,42 @@ struct DevBar: View {
                      on: noCache) {
                     mode.setSkipsCache(!noCache, for: url)
                 }
+                if prefs.arcLook { tools }
                 tool("xmark", "Turn Off Developer Mode for This Site", keys: "view.developerMode") {
                     mode.set(false, for: url, shy: tab.shy)
                 }
                 .padding(.trailing, 3)
             }
             .frame(height: 26)
-            .background(Palette.ground, in: Capsule())
-            .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
+            .background(Palette.ground, in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Palette.hairline, lineWidth: 1).allowsHitTesting(false))
             .shadow(color: .black.opacity(0.08), radius: 12, y: 3)
             .padding(10)
             .transition(.opacity)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("developer-mode-bar")
         }
     }
 
-    private func arcBar(_ url: URL) -> some View {
-        HStack(spacing: 0) {
-            Image(systemName: url.scheme == "https" ? "lock.fill" : "lock.open.fill")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 16)
-                .padding(.leading, 8)
-                .padding(.trailing, 5)
-            Text(url.absoluteString)
-                .font(.system(size: 8, design: .monospaced))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .textSelection(.enabled)
-            Spacer(minLength: 8)
-            arcTool("link", "Copy Address") { browser.copyAddress(of: tab) }
-            arcDivider
-            arcTool("photo.on.rectangle", "Capture…") { browser.toggleSnap() }
-            arcTool("camera", "Capture Full Page") { browser.captureFullPage() }
-            arcDivider
-            arcTool("terminal", "JavaScript Console") { browser.showConsole() }
-            arcTool("globe", "Network Inspector") { browser.showWebNetwork() }
-            arcTool("scope", "Inspect Element") { browser.inspectElement() }
-            arcDivider
-            arcTool("puzzlepiece.extension", "Extensions") { _ = browser.show(InternalPage(.settings, "extensions")) }
-            arcTool("sidebar.right", "Web Inspector") { browser.toggleWebInspector() }
-                .padding(.trailing, 4)
+    private var tools: some View {
+        Menu {
+            Button("Copy Address") { browser.copyAddress(of: tab) }
+            Button("Capture…") { browser.toggleSnap() }
+            Button("Capture Full Page") { browser.captureFullPage() }
+            Button("JavaScript Console") { browser.showConsole() }
+            Button("Network Inspector") { browser.showWebNetwork() }
+            Button("Inspect Element") { browser.inspectElement() }
+            Button("Extensions") { _ = browser.show(InternalPage(.settings, "extensions")) }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Palette.muted)
         }
-        .frame(height: 28.5)
-        .frame(maxWidth: .infinity)
-        .background(arcStripes(browser.washSpace.tint ?? ArcLook.hex(0x3E43CA)))
-        .clipShape(UnevenRoundedRectangle(topLeadingRadius: ArcLook.cardRadius, topTrailingRadius: ArcLook.cardRadius, style: .continuous))
-        .transition(.opacity)
-    }
-
-    private var arcDivider: some View {
-        Rectangle().fill(Color.white.opacity(0.22)).frame(width: 1, height: 14).padding(.horizontal, 5)
-    }
-
-    private func arcStripes(_ base: Color) -> some View {
-        Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(base))
-            let period: CGFloat = 24, band: CGFloat = 8
-            var x = -size.height
-            while x < size.width {
-                var path = Path()
-                path.move(to: CGPoint(x: x, y: size.height))
-                path.addLine(to: CGPoint(x: x + band, y: size.height))
-                path.addLine(to: CGPoint(x: x + band + size.height, y: 0))
-                path.addLine(to: CGPoint(x: x + size.height, y: 0))
-                path.closeSubpath()
-                context.fill(path, with: .color(.white.opacity(0.035)))
-                x += period
-            }
-        }
-    }
-
-    private func arcTool(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
-        ArcBarButton(symbol: symbol, help: help, action: action)
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("More developer tools")
+        .accessibilityLabel("More developer tools")
     }
 
     private func tool(_ symbol: String, _ help: String, keys: String? = nil, on: Bool = false,
@@ -288,31 +249,6 @@ struct DevBar: View {
         }
         .buttonStyle(.plain)
         .help(shown)
-        .accessibilityLabel(help)
-    }
-}
-
-private struct ArcBarButton: View {
-    let symbol: String
-    let help: String
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .regular))
-                .foregroundStyle(.white)
-                .frame(width: 20, height: 20)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(hovering ? 0.16 : 0)))
-                .frame(width: 20, height: 28.5)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .onAppear { Bench.arcHover("devbar:\(symbol)") { hovering = $0 } }
-        .animation(ArcLook.ease, value: hovering)
-        .help(help)
         .accessibilityLabel(help)
     }
 }

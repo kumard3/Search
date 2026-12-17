@@ -267,11 +267,6 @@ private struct PaneLayers: View {
             // the stage's.
             Page(tab: tab, holdsPage: false, corner: corner, squareTop: squareTop, browser: browser)
 
-            if focused, browser.prefs.arcLook {
-                DevBar(browser: browser, tab: tab)
-                    .frame(maxHeight: .infinity, alignment: .top)
-            }
-
             if focused {
                 if browser.fieldShowing {
                     CursorGround()
@@ -322,6 +317,9 @@ private struct PaneLayers: View {
         // drawn here, they were under the page. So is Apple Passwords' code card
         // (PaneStage.showPairing).
         .overlay(alignment: .topTrailing) { whose }
+        .overlay(alignment: .bottomTrailing) {
+            if focused { DevBar(browser: browser, tab: tab) }
+        }
         .animation(Motion.quick, value: hovered)
         .background { SplitDropZone(browser: browser, tab: tab, kind: .stage) }
         .accessibilityElement(children: .contain)

@@ -94,7 +94,6 @@ final class HeldEdges: ObservableObject {
 struct SideBar: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
-    @ObservedObject private var devMode = DevMode.shared
     @ObservedObject private var agents = AgentControl.shared
     @ObservedObject private var updater = Updater.shared
     @Environment(\.colorScheme) private var colourScheme
@@ -519,7 +518,7 @@ struct SideBar: View {
                     }
                     // The page's address, when it is to be in sight here and
                     // not above the page (Toolbar).
-                    if (prefs.addressLine || prefs.arcLook) && !prefs.toolbar && !(prefs.arcLook && browser.active.map(devMode.isOn) == true) {
+                    if (prefs.addressLine || prefs.arcLook) && !prefs.toolbar {
                         let atAddress = prefs.extensionsAtAddressShown
                         AddressLine(browser: browser, height: prefs.arcLook ? ArcLook.pill : prefs.sideRow, towardsWindow: false,
                                     trailing: atAddress ? AnyView(ExtensionsAtAddress(browser: browser, width: width - gutter,
