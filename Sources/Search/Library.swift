@@ -262,9 +262,9 @@ private struct SearchField: View {
                 .font(.system(size: 13))
                 .foregroundStyle(ArcLook.ink)
         }
-        .padding(.horizontal, 9)
-        .frame(height: 24)
-        .background(ArcLook.field, in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 11)
+        .frame(height: 34)
+        .background(ArcLook.field, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 }
 
@@ -276,22 +276,20 @@ private struct LibrarySectionButton: View {
 
     var body: some View {
         Button(action: act) {
-            HStack(spacing: 7) {
-                Image(systemName: page.symbol).font(.system(size: 13)).frame(width: 16)
-                Text(page.title).font(.system(size: 11, weight: .medium))
+            VStack(spacing: 7) {
+                Image(systemName: page.symbol).font(.system(size: 19)).frame(height: 22)
+                Text(page.title).font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(on ? ArcLook.accent : ArcLook.muted)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 34)
-            .background(on ? ArcLook.live : ArcLook.hoverRow.opacity(hovering ? 1 : 0), in: RoundedRectangle(cornerRadius: 6))
+            .foregroundStyle(on || hovering ? ArcLook.ink : ArcLook.muted)
+            .frame(width: 96, height: 80)
+            .background(on ? Color.white.opacity(0.1) : ArcLook.hoverRow.opacity(hovering ? 1 : 0), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(page.title)
         .accessibilityAddTraits(on ? .isSelected : [])
-        .arcHelp(true, page.title, nil, beside: true, plain: page.title, hovered: hovering)
         .onHover { hovering = $0 }
         .onAppear { Bench.arcHover("rail:\(page.title)") { hovering = $0 } }
         .animation(ArcLook.ease, value: hovering)
@@ -302,32 +300,35 @@ struct LibraryView: View {
     @ObservedObject var browser: Browser
     @ObservedObject var prefs: Preferences
     let page: LibraryPage
+    @State private var exitHover = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            DragStrip()
-                .frame(height: Metrics.strip)
-                .overlay(alignment: .leading) {
-                    if browser.ownLights { FullScreenLights(vertical: false) }
-                }
-            header
-            HStack(spacing: 0) {
-                VStack(spacing: 4) {
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                DragStrip()
+                    .frame(height: Metrics.strip)
+                    .overlay(alignment: .leading) {
+                        if browser.ownLights { FullScreenLights(vertical: false) }
+                    }
+                Spacer(minLength: 0)
+                VStack(spacing: 20) {
                     ForEach(LibraryPage.allCases, id: \.self) { item in
                         LibrarySectionButton(page: item, on: item == page) { prefs.library = item }
                     }
                 }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 8)
-                .frame(width: 124)
-                .frame(maxHeight: .infinity, alignment: .top)
-                Rectangle().fill(ArcLook.line).frame(width: 1)
-                content
-                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
-                    .clipped()
+                Spacer(minLength: 0)
+                HStack {
+                    exit
+                    Spacer(minLength: 0)
+                }
+                .padding(.leading, 8)
+                .padding(.bottom, 10)
             }
-            .frame(minHeight: 0, maxHeight: .infinity)
-            .background(alignment: .top) { Rectangle().fill(ArcLook.line).frame(height: 1) }
+            .frame(width: 113)
+            content
+                .padding(.top, 6)
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+                .clipped()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ArcLook.ground)
@@ -335,23 +336,19 @@ struct LibraryView: View {
         .accessibilityIdentifier("library-panel")
     }
 
-    private var header: some View {
-        HStack {
-            Text("Library").font(.system(size: 18, weight: .semibold)).foregroundStyle(ArcLook.ink)
-            Spacer()
-            Button { browser.closeLibrary() } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(ArcLook.glyph)
-                    .frame(width: 26, height: 26)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .arcHelp(true, "Close Library", nil, plain: "Close Library")
-            .accessibilityLabel("Close Library")
+    private var exit: some View {
+        Button { browser.closeLibrary() } label: {
+            Image(systemName: "arrow.left")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(exitHover ? ArcLook.ink : ArcLook.glyph)
+                .frame(width: 30, height: 30)
+                .background(ArcLook.hoverRow.opacity(exitHover ? 1 : 0), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Rectangle())
         }
-        .padding(.horizontal, ArcLook.inset)
-        .padding(.bottom, 8)
+        .buttonStyle(.plain)
+        .onHover { exitHover = $0 }
+        .arcHelp(true, "Exit Library", "view.library", beside: true, plain: "Exit Library", hovered: exitHover)
+        .accessibilityLabel("Exit Library")
     }
 
     @ViewBuilder private var content: some View {
@@ -433,26 +430,27 @@ private struct ArchivedList: View {
                         Text("Filter").font(.system(size: 13))
                     }
                     .foregroundStyle(ArcLook.glyph)
-                    .padding(.horizontal, 7)
-                    .frame(height: 24)
-                    .background(Capsule().fill(ArcLook.hex(0x2F2E3F)))
+                    .padding(.horizontal, 10)
+                    .frame(height: 34)
+                    .background(ArcLook.field, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 }
                 .menuStyle(.button)
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .fixedSize()
             }
-            .padding(.horizontal, ArcLook.inset)
-            .padding(.top, 7)
+            .padding(.leading, 0)
+            .padding(.trailing, ArcLook.inset)
+            .padding(.top, 2)
             if listed.isEmpty { LibraryEmpty(message: hunt.isEmpty ? "No archived tabs" : "No matching tabs") }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(LibraryList.days(listed), id: \.day) { group in
                         Text(When.day(group.day))
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(ArcLook.muted)
-                            .padding(.horizontal, 12)
-                            .padding(.top, 14)
+                            .padding(.leading, 4)
+                            .padding(.top, 16)
                             .padding(.bottom, 4)
                         ForEach(group.tabs) { tab in
                             ArchivedRow(tab: tab) {
@@ -474,24 +472,24 @@ private struct ArchivedRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 12) {
             Mark(icon: Favicons.shared.cached(for: tab.url),
                  letter: tab.site.first.map { String($0).uppercased() } ?? "•", size: 16)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(tab.label).font(.system(size: 13)).foregroundStyle(ArcLook.ink).lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tab.label).font(.system(size: 14)).foregroundStyle(ArcLook.ink).lineLimit(1)
                 Text(tab.url.host().map { $0 + tab.url.path } ?? tab.url.absoluteString)
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundStyle(ArcLook.muted)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 11.5)
-        .frame(height: 37.5)
+        .padding(.horizontal, 10)
+        .frame(height: 56)
         .background(RoundedRectangle(cornerRadius: ArcLook.radius, style: .continuous)
             .fill(ArcLook.hoverRow.opacity(hovering ? 1 : 0))
-            .padding(.horizontal, ArcLook.inset))
+            .padding(.trailing, ArcLook.inset))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .animation(ArcLook.ease, value: hovering)
