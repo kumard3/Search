@@ -39,6 +39,15 @@ enum ArcLook {
     static let placeholder = hex(0x686873)
     static let host = hex(0xA9A9AF)
     static let glyph = hex(0x9F9DA4)
+    static func tipTitle(_ help: String) -> String {
+        switch help {
+        case "Back": return "Go back"
+        case "Forward": return "Go forward"
+        case "Reload": return "Reload this page"
+        default: return help.contains("Sidebar") ? "Hide sidebar" : help
+        }
+    }
+    static func tipKey(_ help: String) -> String? { help.contains("Sidebar") ? "view.fold" : nil }
     static let tile = hex(0x272636)
     static let tileHover = hex(0x2F2E3F)
     static let live = hex(0x3E3D4C)
@@ -3318,7 +3327,10 @@ private struct PinSquare: View, Equatable {
                         .overlay { if !glass { LiveContrastEdge(radius: scale * corner) } }
                         .overlay {
                             if prefs.arcLook {
-                                RoundedRectangle(cornerRadius: scale * corner, style: .continuous).strokeBorder(Color.white.opacity(0.2), lineWidth: 1.5)
+                                let tint = edgeIcon.flatMap { ArcLook.tint(of: $0) }
+                                RoundedRectangle(cornerRadius: scale * corner, style: .continuous)
+                                    .fill((tint ?? .clear).opacity(0.22))
+                                    .overlay(RoundedRectangle(cornerRadius: scale * corner, style: .continuous).strokeBorder(tint?.opacity(0.9) ?? Color.white.opacity(0.2), lineWidth: 1.5))
                             }
                         }
                         .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: glass ? tab.id : nil))
@@ -4158,7 +4170,7 @@ struct Door: View {
         .overlay { if held != nil || alternate != nil { RightClick(menu: held, alternate: alternate) } }
         .onHover { hovering = $0 }
         .onAppear { if arc { Bench.arcHover("door:\(icon)") { hovering = $0 } } }
-        .shortcutHelp(help, shortcut)
+        .arcHelp(arc, ArcLook.tipTitle(help), shortcut ?? ArcLook.tipKey(help), plain: help)
         .animation(arc ? ArcLook.ease : Motion.quick, value: hovering)
         .animation(Motion.quick, value: on)
     }
@@ -4405,5 +4417,105 @@ struct SwipeHold: ViewModifier {
         return content
             .offset(x: holds ? -(shift * scale).rounded() / scale : 0)
             .opacity(!holds || (shift > -page / 2 && shift <= page / 2) ? 1 : 0)
+    }
+}
+
+struct ArcKeycaps: View {
+    let keys: [String]
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
+                Text(key)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(ArcLook.hex(0x1C1B4A))
+                    .frame(minWidth: 18, minHeight: 18)
+                    .background(ArcLook.hex(0xD9D8F8), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            }
+        }
+    }
+}
+
+struct ArcTipPill: View {
+    let title: String
+    var keys: [String] = []
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).fixedSize()
+            if !keys.isEmpty { ArcKeycaps(keys: keys) }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(ArcLook.hex(0x1C1B4A), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+        .fixedSize()
+    }
+}
+
+struct ArcTip: ViewModifier {
+    let title: String
+    let keys: [String]
+    var beside = false
+    @State private var shown = false
+    @State private var pending: DispatchWorkItem?
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { inside in
+                pending?.cancel()
+                guard inside else { return shown = false }
+                let work = DispatchWorkItem { withAnimation(ArcLook.ease) { shown = true } }
+                pending = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+            }
+            .overlay(alignment: .topLeading) {
+                if shown {
+                    ArcTipPill(title: title, keys: keys)
+                        .offset(x: beside ? 30 : 10, y: beside ? -2 : 30)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+            }
+            .zIndex(shown ? 10 : 0)
+    }
+}
+
+extension View {
+    @MainActor
+    func arcHelp(_ arc: Bool, _ title: String, _ id: String?, beside: Bool = false, plain: String) -> some View {
+        Group {
+            if arc {
+                modifier(ArcTip(title: title, keys: id.flatMap { ShortcutStore.shared.display($0) }.map { $0.map(String.init) } ?? [], beside: beside))
+            } else {
+                shortcutHelp(plain, id)
+            }
+        }
+    }
+}
+
+extension ArcLook {
+    @MainActor private static var tints: [ObjectIdentifier: Color?] = [:]
+
+    @MainActor static func tint(of icon: NSImage) -> Color? {
+        let key = ObjectIdentifier(icon)
+        if let known = tints[key] { return known }
+        let side = 16
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let cg = icon.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let context = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
+        var red = 0.0, green = 0.0, blue = 0.0, weight = 0.0
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let alpha = Double(pixels[index + 3]) / 255
+            guard alpha > 0.5 else { continue }
+            let r = Double(pixels[index]) / 255 / alpha, g = Double(pixels[index + 1]) / 255 / alpha, b = Double(pixels[index + 2]) / 255 / alpha
+            let spread = max(r, g, b) - min(r, g, b)
+            let w = spread * spread + 0.001
+            red += r * w; green += g * w; blue += b * w; weight += w
+        }
+        let result: Color? = weight > 0.05 ? Color(red: red / weight, green: green / weight, blue: blue / weight) : nil
+        tints[key] = .some(result)
+        return result
     }
 }

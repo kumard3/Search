@@ -176,6 +176,7 @@ struct LibraryDoor: View {
         }
         .onAppear { Bench.arcHover("library") { hovering = $0; prefs.libraryHover = $0 } }
         .animation(ArcLook.ease, value: hovering)
+        .arcHelp(true, "View Library", "view.library", beside: true, plain: "Library")
         .accessibilityLabel("Library")
     }
 }
