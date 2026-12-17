@@ -14,15 +14,15 @@ enum ArcLook {
         Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }
 
-    static let row: CGFloat = 31
-    static let title: CGFloat = 13
-    static let mark: CGFloat = 14
-    static let spacing: CGFloat = 6
-    static let inset: CGFloat = 6
-    static let lead: CGFloat = 7
+    static let row: CGFloat = 36
+    static let title: CGFloat = 14
+    static let mark: CGFloat = 16
+    static let spacing: CGFloat = 8
+    static let inset: CGFloat = 10
+    static let lead: CGFloat = 9
     static let pill: CGFloat = 34
-    static let fill: CGFloat = 24
-    static let radius: CGFloat = 10
+    static let fill: CGFloat = 32
+    static let radius: CGFloat = 7
     static let tileHeight: CGFloat = 42
     static let tileGap: CGFloat = 10
     static let tileMinimum: CGFloat = 58
@@ -34,12 +34,11 @@ enum ArcLook {
     static let ease = Animation.easeInOut(duration: 0.15)
     static let accent = hex(0x83DFC9)
 
-    static let ground = LinearGradient(stops: [.init(color: hex(0x0E0E1F), location: 0), .init(color: hex(0x100E1F), location: 0.5),
-                                               .init(color: hex(0x140D1F), location: 1)], startPoint: .top, endPoint: .bottom)
-    static let field = hex(0x262536)
-    static let placeholder = hex(0x686873)
-    static let host = hex(0xA9A9AF)
-    static let glyph = hex(0x9F9DA4)
+    static let ground = LinearGradient(colors: [hex(0x17262A), hex(0x101C21)], startPoint: .top, endPoint: .bottom)
+    static let field = hex(0x25363B)
+    static let placeholder = hex(0xA1B2B6)
+    static let host = hex(0xCAD8DA)
+    static let glyph = hex(0xA8BCBF)
     static func tipTitle(_ help: String) -> String {
         switch help {
         case "Back": return "Go back"
@@ -49,14 +48,14 @@ enum ArcLook {
         }
     }
     static func tipKey(_ help: String) -> String? { help.contains("Sidebar") ? "view.fold" : nil }
-    static let tile = hex(0x272636)
-    static let tileHover = hex(0x2F2E3F)
-    static let live = hex(0x3E3D4C)
-    static let ink = hex(0xDEDFFD)
-    static let muted = hex(0x7E7C84)
-    static let line = hex(0x323241)
-    static let clear = hex(0x585763)
-    static let dot = hex(0x3C3847)
+    static let tile = hex(0x243439)
+    static let tileHover = hex(0x344A4F)
+    static let live = hex(0x304944)
+    static let ink = hex(0xE6F0F1)
+    static let muted = hex(0x9FAFB2)
+    static let line = hex(0x35484D)
+    static let clear = hex(0xADC1C1)
+    static let dot = hex(0x687C80)
     static let hoverRow = Color.white.opacity(0.055)
 
     static func columns(_ count: Int, room: CGFloat) -> Int {
@@ -3670,7 +3669,12 @@ private struct SideRow: View, Equatable {
                 } else {
                     // The site's icon, or with Letters its letter: beside the
                     // title either way, as Settings says (#919).
-                    if !tab.isBlank {
+                    if tab.isBlank, prefs.arcLook {
+                        Image(systemName: "doc")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(ArcLook.muted)
+                            .frame(width: markSize, height: markSize)
+                    } else if !tab.isBlank {
                         Mark(icon: prefs.glyph == .icons ? tab.icon : nil, letter: tab.monogram, size: markSize,
                              dim: putAway || dim, contrast: prefs.highContrastText)
                             // A tab whose site is kept awake on its card,
@@ -3886,6 +3890,9 @@ private struct SideRow: View, Equatable {
                 // Under a pane of Liquid Glass, the glass is its ground.
                 // On Bold, the tab in front a card of the page's ground, as Arc's.
                 Rectangle().fill(liquid ? Color.clear : prefs.arcLook ? ArcLook.live : greys.bold ? Palette.ground : greys.wash)
+                if prefs.arcLook, !liquid {
+                    Capsule().fill(ArcLook.accent).frame(width: 2, height: 14).padding(.leading, 3)
+                }
                 if prefs.showsReading {
                     GeometryReader { geo in
                         ReadingFill(meter: tab.meter, width: geo.size.width)
