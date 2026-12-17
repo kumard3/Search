@@ -1613,6 +1613,7 @@ final class Bench {
                 // History › Archived Tabs…: up or not, and what it holds
                 // for this window's profile, newest first.
                 "archive": browser.archiving,
+                "libraryPage": browser.prefs.library?.title ?? "",
                 "archived": browser.archive.tabs.map { ["url": $0.url.absoluteString, "title": $0.title] },
                 "bookmarks": browser.bookmarking,
                 // The dropdown off the button, the ⇧⌘B card in it, and how

@@ -194,12 +194,18 @@ final class SpaceSwipe {
               !browser.spacesSpread,
               !browser.folded || browser.peeking, overTabs(event, in: browser), !overEditing(event) else { return false }
         self.browser = browser
+        if browser.prefs.library != nil {
+            if step > 0 { withAnimation(Motion.glide) { browser.prefs.library = nil } }
+            return true
+        }
         let here = shown(browser)
         let target = browser.spaceIndex(here, step: step)
         if let other = beyond(browser, target) {
             leave(browser, for: other, step: step)
         } else if target >= 0, target <= furthest(browser) {
             slide(browser, to: target, from: here, step: step)
+        } else if Self.opensLibrary(here: here, step: step, far: true, cancelled: false, wraps: browser.spacesWrap, arc: browser.prefs.arcLook) {
+            browser.openLibrary(.archived)
         }
         return true
     }
@@ -844,6 +850,11 @@ final class SpaceSwipe {
             : abs(travel) >= SpaceSwipe.enough(for: browser) || flick
         // Fingers to the left, or up, bring what is next.
         let step = travel < 0 ? 1 : -1
+        if browser.prefs.library != nil {
+            if far, !cancelled, step > 0 { withAnimation(Motion.glide) { browser.prefs.library = nil } }
+            browser.spaceSwipe = 0
+            return
+        }
         let target = cancelled || !far ? here : browser.spaceIndex(here, step: step)
         if target != here, let other = beyond(browser, target) {
             letGoSpeed = speed
