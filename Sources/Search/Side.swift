@@ -3984,7 +3984,7 @@ struct Quiet: View {
 /// draws it over its Today tabs, with Clear at its end under the pointer:
 /// the tabs below it closed, everything above it left as it was.
 struct KeepLine: View {
-    static func height(_ arc: Bool) -> CGFloat { arc ? 13 : 18 }
+    static func height(_ arc: Bool) -> CGFloat { arc ? 20 : 18 }
     /// How many are drawn in the column, for the bench (`columnscroll`):
     /// not the map's (inSpaceMap). Test runs only.
     @MainActor static var drawn = 0
@@ -4017,14 +4017,16 @@ struct KeepLine: View {
                 .transition(.opacity)
             }
         }
-        .padding(.leading, arc ? 7 : 10)
-        .padding(.trailing, arc ? 7 : 10)
+        .padding(.horizontal, arc ? 6 : 10)
         .frame(height: KeepLine.height(arc))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onAppear { if Store.testing, !inMap { KeepLine.drawn += 1 } }
+        .onAppear {
+            if Store.testing, !inMap { KeepLine.drawn += 1 }
+            if arc, !inMap { Bench.arcHover("divider") { hovering = $0 } }
+        }
         .onDisappear { if Store.testing, !inMap { KeepLine.drawn -= 1 } }
-        .animation(Motion.quick, value: hovering)
+        .animation(arc ? ArcLook.ease : Motion.quick, value: hovering)
     }
 }
 
