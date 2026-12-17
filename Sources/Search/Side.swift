@@ -657,7 +657,7 @@ struct SideBar: View {
         .frame(maxHeight: .infinity)
         .overlay(alignment: .bottomLeading) {
             if prefs.arcLook, libraryPreview, prefs.library == nil, !browser.privateWindow {
-                LibraryTip(folder: browser.downloadsFolder, loot: browser.loot)
+                LibraryTip(folder: browser.downloadsFolder, loot: browser.loot, width: max(0, width - 2 * ArcLook.inset))
                     .onHover(perform: holdLibraryPreview)
                     .padding(.leading, ArcLook.inset)
                     .padding(.bottom, SideBar.footBox + 4)
@@ -4417,7 +4417,7 @@ struct FoldDoor: View {
 
     var body: some View {
         Door(icon: right ? "sidebar.right" : "sidebar.left",
-             help: browser.folded ? "Keep the Sidebar Out   ⌘S" : "Hide Sidebar   ⌘S") {
+             help: browser.folded ? "Keep the sidebar open" : "Hide sidebar", shortcut: "view.fold") {
             browser.toggleFold()
         }
         .accessibilityLabel(browser.folded ? "Show Sidebar" : "Hide Sidebar")

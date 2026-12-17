@@ -175,7 +175,7 @@ struct AddressLine: View {
 
         var body: some View {
             HStack(spacing: arc ? 7 : 6) {
-                if arc && address.isEmpty {
+                if arc && address.isEmpty && !editing {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(ArcLook.glyph)

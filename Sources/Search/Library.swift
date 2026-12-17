@@ -132,7 +132,9 @@ private struct KeepRow: View {
     @State private var hovering = false
 
     var body: some View {
-        Button(action: open) {
+        let now = Date()
+        let age = abs(now.timeIntervalSince(keep.date)) < 60 ? "Just now" : Self.ago.localizedString(for: keep.date, relativeTo: now)
+        return Button(action: open) {
             HStack(spacing: 9) {
                 FileThumb(url: keep.url, side: 26)
                 VStack(alignment: .leading, spacing: 1) {
@@ -141,7 +143,7 @@ private struct KeepRow: View {
                         .foregroundStyle(ArcLook.ink)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    Text(Self.ago.localizedString(for: keep.date, relativeTo: Date()))
+                    Text(age)
                         .font(.system(size: 10.5))
                         .foregroundStyle(ArcLook.muted)
                 }
@@ -204,6 +206,7 @@ struct LibraryDoor: View {
 struct LibraryTip: View {
     let folder: URL
     @ObservedObject var loot: Loot
+    let width: CGFloat
     @State private var files: [Keep] = []
 
     var body: some View {
@@ -218,7 +221,7 @@ struct LibraryTip: View {
             ForEach(recent) { keep in KeepRow(keep: keep) { loot.open(keep) } }
         }
         .padding(9)
-        .frame(width: 244, alignment: .leading)
+        .frame(width: min(244, width), alignment: .leading)
         .background(ArcLook.field, in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(ArcLook.line).allowsHitTesting(false))
         .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
