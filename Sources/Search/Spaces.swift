@@ -1742,10 +1742,11 @@ private struct SpaceButton: View {
         Group {
             if let number {
                 TabShortcutNumber(number: number, space: true)
-            } else if dot {
+            } else if dot || (space.icon == nil && !hovering && !carried) {
                 Circle()
                     .fill(ArcLook.dot)
-                    .frame(width: 4, height: 4)
+                    .frame(width: 7, height: 7)
+                    .opacity(current ? 1 : 0.62)
             } else {
                 SpaceIcon(mark: space.mark)
                     .font(.system(size: 13, weight: .medium))
@@ -1756,7 +1757,7 @@ private struct SpaceButton: View {
             }
         }
         .frame(minWidth: 12, idealWidth: ArcLook.pitch, maxWidth: ArcLook.pitch, minHeight: 26, maxHeight: 26)
-        .background(current ? ArcLook.live : ArcLook.hoverRow.opacity(hovering ? 1 : 0), in: RoundedRectangle(cornerRadius: 6))
+        .background(ArcLook.hoverRow.opacity(hovering ? 1 : 0), in: RoundedRectangle(cornerRadius: 6))
         .contentShape(Rectangle())
     }
 

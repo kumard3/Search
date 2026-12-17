@@ -191,8 +191,11 @@ struct LibraryDoor: View {
         Button {
             browser.openLibrary(prefs.libraryLast)
         } label: {
-            Image(systemName: "books.vertical")
-                .font(.system(size: 14, weight: .medium))
+            Image(systemName: "archivebox.fill")
+                .font(.system(size: 13, weight: .medium))
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "sparkle").font(.system(size: 6, weight: .bold)).offset(x: 3, y: -4)
+                }
                 .foregroundStyle(hovering ? ArcLook.ink : ArcLook.glyph)
                 .frame(width: 21, height: 21)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(hovering ? 0.09 : 0)))
