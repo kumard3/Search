@@ -243,7 +243,7 @@ enum Metrics {
     /// to a few points above and below the 28-point tabs: a strip, not a
     /// toolbar. The column keeps the full band, as its first row shares it.
     @MainActor static var strip: CGFloat {
-        Shared.prefs.arcLook && Shared.prefs.sidebar ? 35 : Shared.prefs.compactStrip && !Shared.prefs.sidebar ? 36 : 52
+        Shared.prefs.arcLook && Shared.prefs.sidebar ? 42 : Shared.prefs.compactStrip && !Shared.prefs.sidebar ? 36 : 52
     }
     /// With the tabs down the side the page is a card: this far from the
     /// window's edges (and from the column, folded away).
@@ -277,10 +277,10 @@ enum Metrics {
     /// lights, about the 19 the window leaves on their left, as a toolbar's
     /// first item sits in Safari. A column too narrow for that gives back
     /// what it must (SideBar.lights), down to where it was.
-    @MainActor static var sideLights: CGFloat { Shared.prefs.arcLook ? 53.5 : 80 }
+    @MainActor static var sideLights: CGFloat { Shared.prefs.arcLook ? 84 : 80 }
     /// The least of it the fold door may have: its box 3 points clear of
     /// the zoom button (SideBar.folds).
-    @MainActor static var sideLightsLeast: CGFloat { Shared.prefs.arcLook ? 46 : 72 }
+    @MainActor static var sideLightsLeast: CGFloat { Shared.prefs.arcLook ? 78 : 72 }
     /// The three doors' own width, without the air after them.
     static let helmDoors: CGFloat = 3 * 26 + 2 * 4
     /// The same two, for the doors Settings leaves shown (idea 815): all
