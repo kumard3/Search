@@ -315,7 +315,7 @@ struct LibraryView: View {
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 8)
-                .frame(width: 109)
+                .frame(width: 124)
                 .frame(maxHeight: .infinity, alignment: .top)
                 Rectangle().fill(ArcLook.line).frame(width: 1)
                 content
