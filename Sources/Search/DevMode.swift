@@ -6,16 +6,6 @@ import SwiftUI
 // while building a site — Web Inspector, a reload that skips the cache, and
 // a cache kept off for the site's reloads.
 //
-// On by itself for a site on this Mac — localhost, 127.0.0.1, [::1], and
-// names ending in .localhost or .test — unless Settings › About › Developer
-// says otherwise; turned on or off for any site from its site card or with
-// ⇧⌥⌘I, and remembered for that site. Nothing changes for any other site:
-// someone who never opens a local server never sees it.
-//
-// The bar floats over the page's bottom corner, as the link bubble does,
-// rather than taking a line of the window: the page keeps its size, which
-// is what a developer is looking at. × turns it off for the site.
-
 @MainActor
 final class DevMode: ObservableObject {
     static let shared = DevMode()
@@ -52,22 +42,12 @@ final class DevMode: ObservableObject {
               var host = url.host(percentEncoded: false)?.lowercased(), !host.isEmpty
         else { return nil }
         if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
-        return host
+        if host.hasSuffix(".") { host.removeLast() }
+        return host.isEmpty ? nil : host
     }
 
-    /// A name or address that only ever means this Mac, or one a developer
-    /// gave a site of their own: localhost and its subdomains, the loopback
-    /// addresses, and .test, which is never a real site (RFC 6761).
     static func isLocal(_ host: String) -> Bool {
-        var host = host.lowercased()
-        if host.hasPrefix("["), host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
-        if host.hasSuffix(".") { host.removeLast() }
-        if host == "localhost" || host == "::1" || host == "0.0.0.0" { return true }
-        if host.hasSuffix(".localhost") || host.hasSuffix(".test") { return true }
-        // 127.0.0.0/8, written out in full.
-        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
-        return parts.count == 4 && parts[0] == "127"
-            && parts.allSatisfy { part in !part.isEmpty && part.count <= 3 && part.allSatisfy(\.isASCII) && UInt8(part) != nil }
+        host == "localhost" || host == "127.0.0.1"
     }
 
     /// Whether the page at `url` is in Developer Mode.
@@ -80,17 +60,14 @@ final class DevMode: ObservableObject {
 
     func isOn(_ tab: Tab) -> Bool { isOn(tab.pageAddress, shy: tab.shy) }
 
-    /// Turned on or off for the site at `url`. Back to what it would be by
-    /// itself, nothing is kept.
     func set(_ on: Bool, for url: URL?, shy: Bool) {
         guard let host = Self.host(of: url) else { return }
-        let byItself = local && Self.isLocal(host)
         if shy {
             shySites[host] = on
             return
         }
-        if on == byItself { sites[host] = nil } else { sites[host] = on }
-        if sites.isEmpty { store.removeObject(forKey: Self.sitesKey) } else { store.set(sites, forKey: Self.sitesKey) }
+        sites[host] = on
+        store.set(sites, forKey: Self.sitesKey)
     }
 
     func toggle(_ tab: Tab) { set(!isOn(tab), for: tab.pageAddress, shy: tab.shy) }
@@ -153,7 +130,6 @@ extension Browser {
         }
     }
 
-    /// ⇧⌥⌘I, and the site card's switch: Developer Mode for the site in front.
     func toggleDeveloperMode() {
         guard let tab = active, DevMode.host(of: tab.pageAddress) != nil else { return }
         DevMode.shared.toggle(tab)

@@ -566,9 +566,11 @@ final class ShortcutStore: ObservableObject {
     }
     var anyChanged: Bool { !changed.isEmpty }
 
-    /// Changed commands, and Space keys which have no menu to handle their defaults.
     func customCommand(on combo: KeyCombo) -> Command? {
-        Command.all.first { (changed[$0.id] != nil || $0.section == .spaces) && key(for: $0.id) == combo }
+        Command.all.first {
+            (changed[$0.id] != nil || $0.section == .spaces || $0.id == "view.developerModeArc")
+                && key(for: $0.id) == combo
+        }
     }
 
     /// A key an extension may not have: one of the Mac's, or one of

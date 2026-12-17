@@ -1,9 +1,6 @@
 import XCTest
 @testable import Search
 
-/// Developer Mode site by site (DevMode.swift): on by itself for a site on
-/// this Mac only, a choice by hand kept per site and dropped once it says
-/// what the site would do by itself, private tabs keeping nothing.
 @MainActor
 final class DevModeTests: XCTestCase {
     override class func setUp() {
@@ -21,12 +18,10 @@ final class DevModeTests: XCTestCase {
     }
 
     func testLocalHosts() {
-        for host in ["localhost", "LOCALHOST", "127.0.0.1", "127.1.2.3", "::1", "[::1]", "app.localhost",
-                     "shop.test", "0.0.0.0", "localhost."] {
+        for host in ["localhost", "127.0.0.1"] {
             XCTAssertTrue(DevMode.isLocal(host), host)
         }
-        for host in ["example.com", "localhost.com", "mytest", "test.example.com", "127.0.0.1.example.com",
-                     "128.0.0.1", "127.0.0", "127.0.0.256", "10.0.0.1", "testing", "contest"] {
+        for host in ["example.com", "localhost.com", "app.localhost", "shop.test", "127.1.2.3", "::1", "0.0.0.0"] {
             XCTAssertFalse(DevMode.isLocal(host), host)
         }
     }
@@ -34,8 +29,10 @@ final class DevModeTests: XCTestCase {
     func testOnByItselfForLocalSitesOnly() {
         let (mode, _) = mode()
         XCTAssertTrue(mode.isOn(URL(string: "http://localhost:3000/"), shy: false))
-        XCTAssertTrue(mode.isOn(URL(string: "http://[::1]:8080/a?b=c"), shy: false))
-        XCTAssertTrue(mode.isOn(URL(string: "https://app.test/"), shy: true))
+        XCTAssertTrue(mode.isOn(URL(string: "http://127.0.0.1:8080/a?b=c"), shy: false))
+        XCTAssertTrue(mode.isOn(URL(string: "http://LOCALHOST.:3000/"), shy: true))
+        XCTAssertFalse(mode.isOn(URL(string: "http://[::1]:8080/a?b=c"), shy: false))
+        XCTAssertFalse(mode.isOn(URL(string: "https://app.test/"), shy: true))
         XCTAssertFalse(mode.isOn(URL(string: "https://example.com/"), shy: false))
         // Not a web page: never.
         XCTAssertFalse(mode.isOn(URL(string: "file:///tmp/a.html"), shy: false))
@@ -45,7 +42,7 @@ final class DevModeTests: XCTestCase {
         XCTAssertFalse(off.isOn(URL(string: "http://localhost:3000/"), shy: false))
     }
 
-    func testChoicesKeptPerSiteAndDroppedWhenDefault() {
+    func testChoicesReloadPerHostEvenWhenTheyMatchTheDefault() {
         let (mode, store) = mode()
         let local = URL(string: "http://localhost:5173/")!
         let site = URL(string: "https://staging.example.com/x")!
@@ -59,12 +56,14 @@ final class DevModeTests: XCTestCase {
         XCTAssertFalse(mode.isOn(local, shy: false))
         XCTAssertEqual(store.dictionary(forKey: DevMode.sitesKey)?["localhost"] as? Bool, false)
 
-        // Back to what each does by itself: nothing kept.
         mode.set(true, for: local, shy: false)
         mode.set(false, for: site, shy: false)
-        XCTAssertNil(store.object(forKey: DevMode.sitesKey))
-        XCTAssertTrue(mode.isOn(local, shy: false))
-        XCTAssertFalse(mode.isOn(site, shy: false))
+        let reopened = DevMode(store: store)
+        reopened.localOverride = false
+        XCTAssertEqual(reopened.sites, ["localhost": true, "staging.example.com": false])
+        XCTAssertTrue(reopened.isOn(local, shy: false))
+        XCTAssertFalse(reopened.isOn(site, shy: false))
+        XCTAssertFalse(reopened.isOn(URL(string: "https://other.example.com/"), shy: false))
     }
 
     func testPrivateTabsKeepNothing() {
@@ -90,6 +89,8 @@ final class DevModeTests: XCTestCase {
     func testShortcutAndSettings() {
         let command = Command.named("view.developerMode")
         XCTAssertNotNil(command)
+        let controlD = KeyCombo("d", command: false, control: true)
+        XCTAssertEqual(ShortcutStore.shared.customCommand(on: controlD)?.id, "view.developerModeArc")
         XCTAssertEqual(ShortcutStore.shared.display("view.developerMode"), "⌥⇧⌘I")
         XCTAssertNotNil(SettingsIndex.items.first { $0.id == "developer.local" })
     }

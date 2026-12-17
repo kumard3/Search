@@ -799,7 +799,7 @@ struct SiteCard: View {
                     .foregroundStyle(Color(nsColor: .labelColor))
                     .fixedSize()
                 Spacer(minLength: 24)
-                if let keys = ShortcutStore.shared.key(for: "view.developerMode")?.display {
+                if let keys = ShortcutStore.shared.display("view.developerModeArc") ?? ShortcutStore.shared.display("view.developerMode") {
                     Text(keys)
                         .font(MenuMetrics.font)
                         .foregroundStyle(Color(nsColor: .secondaryLabelColor))

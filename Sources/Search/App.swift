@@ -2504,9 +2504,7 @@ struct ContentView: View {
             return true
         }
 
-        // Space keys have no menu; other commands arrive here when rebound.
-        // A key taken off a command goes back to the page.
-        if ShortcutStore.shared.anyChanged || browser.prefs.usesSpaces, let combo = KeyCombo(event: event) {
+        if ShortcutStore.shared.anyChanged || flags.contains(.control), let combo = KeyCombo(event: event) {
             if let command = ShortcutStore.shared.customCommand(on: combo) {
                 if command.section == .spaces, !browser.showsSpaces { return false }
                 if command.section == .profiles, !Profiles.shared.several { return false }
@@ -2532,7 +2530,7 @@ struct ContentView: View {
                     return false
                 }
                 if event.isARepeat, command.id == Command.downloadsPanel || command.id == Command.floatingSidebar { return true }
-                if event.isARepeat, command.id == SiteDataReload.command { return true }
+                if event.isARepeat, command.id == SiteDataReload.command || command.id == "view.developerModeArc" { return true }
                 if event.isARepeat, command.id == "tabs.backHistory" || command.id == "tabs.forwardHistory" { return true }
                 command.run(browser)
                 return true
