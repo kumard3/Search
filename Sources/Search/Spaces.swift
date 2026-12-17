@@ -2159,8 +2159,7 @@ private struct SpaceTipLabel: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(ArcLook.hex(0x182A2E), in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(ArcLook.line, lineWidth: 1))
+        .background(ArcLook.hex(0x0A0D4B), in: RoundedRectangle(cornerRadius: 6))
         .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
         .padding(Self.air)
     }

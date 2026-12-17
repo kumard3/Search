@@ -32,13 +32,13 @@ enum ArcLook {
     static let pitch: CGFloat = 22
     static let libraryExtra: CGFloat = 90
     static let ease = Animation.easeInOut(duration: 0.15)
-    static let accent = hex(0x83DFC9)
+    static let accent = hex(0xC9C6F5)
 
-    static let ground = LinearGradient(colors: [hex(0x17262A), hex(0x101C21)], startPoint: .top, endPoint: .bottom)
-    static let field = hex(0x25363B)
-    static let placeholder = hex(0xA1B2B6)
-    static let host = hex(0xCAD8DA)
-    static let glyph = hex(0xA8BCBF)
+    static let ground = LinearGradient(colors: [hex(0x272536), hex(0x2A2537)], startPoint: .top, endPoint: .bottom)
+    static let field = hex(0x3A3B4A)
+    static let placeholder = hex(0x9C9AAA)
+    static let host = hex(0xE6E4EE)
+    static let glyph = hex(0xB2B0C0)
     static func tipTitle(_ help: String) -> String {
         switch help {
         case "Back": return "Go back"
@@ -48,14 +48,17 @@ enum ArcLook {
         }
     }
     static func tipKey(_ help: String) -> String? { help.contains("Sidebar") ? "view.fold" : nil }
-    static let tile = hex(0x243439)
-    static let tileHover = hex(0x344A4F)
-    static let live = hex(0x304944)
-    static let ink = hex(0xE6F0F1)
-    static let muted = hex(0x9FAFB2)
-    static let line = hex(0x35484D)
-    static let clear = hex(0xADC1C1)
-    static let dot = hex(0x687C80)
+    static let tile = hex(0x3A3A4A)
+    static let tileHover = hex(0x47465A)
+    static let tileLive = hex(0x8E8E96)
+    static let tileLiveEdge = hex(0x9C9CAA)
+    static let devEdge = hex(0xE8C547)
+    static let live = hex(0x46455A)
+    static let ink = hex(0xF4F3F8)
+    static let muted = hex(0x9A98A8)
+    static let line = hex(0x3C3A4E)
+    static let clear = hex(0xB4B2C2)
+    static let dot = hex(0x5E5C70)
     static let hoverRow = Color.white.opacity(0.08)
 
     static func columns(_ count: Int, room: CGFloat) -> Int {
@@ -3364,10 +3367,15 @@ private struct PinSquare: View, Equatable {
                         .overlay { if !glass { LiveContrastEdge(radius: scale * corner) } }
                         .overlay {
                             if prefs.arcLook {
-                                let tint = edgeIcon.flatMap { ArcLook.tint(of: $0) }
-                                RoundedRectangle(cornerRadius: scale * corner, style: .continuous)
-                                    .fill((tint ?? .clear).opacity(0.22))
-                                    .overlay(RoundedRectangle(cornerRadius: scale * corner, style: .continuous).strokeBorder(tint?.opacity(0.9) ?? Color.white.opacity(0.2), lineWidth: 1.5))
+                                let shape = RoundedRectangle(cornerRadius: scale * corner, style: .continuous)
+                                shape.fill(ArcLook.tileLive)
+                                    .overlay {
+                                        if DevMode.shared.isOn(tab) {
+                                            shape.strokeBorder(ArcLook.devEdge, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
+                                        } else {
+                                            shape.strokeBorder(ArcLook.tileLiveEdge, lineWidth: 1.5)
+                                        }
+                                    }
                             }
                         }
                         .modifier(LiveMatch(id: LivePill.id(browser), in: pill, tab: glass ? tab.id : nil))
@@ -4492,8 +4500,7 @@ struct ArcTipPill: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(ArcLook.hex(0x182A2E), in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(ArcLook.line))
+        .background(ArcLook.hex(0x0A0D4B), in: RoundedRectangle(cornerRadius: 6))
         .fixedSize()
     }
 }
