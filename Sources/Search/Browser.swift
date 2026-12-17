@@ -6823,7 +6823,7 @@ final class Browser: NSObject, ObservableObject {
         // ⌘W closes them as it closes any tab, and Escape leaves them be.
         if newsShowing { newsShowing = false }
         else if iphoneAsking { iphoneAsking = false }
-        else { return false }
+        else { return closeLibrary() }
         return true
     }
 

@@ -644,7 +644,10 @@ final class Preferences: ObservableObject {
     }
     var libraryLast = LibraryPage.downloads
     @Published var libraryHover = false
-    var libraryExtra: CGFloat { arcLook && library != nil && !iconColumn ? ArcLook.libraryExtra : 0 }
+    var libraryExtra: CGFloat {
+        guard arcLook, library != nil else { return 0 }
+        return iconColumn ? ArcLook.defaultWidth - Metrics.iconColumn : ArcLook.libraryExtra
+    }
     /// The column's width as the page beside it is laid out: the icons'
     /// while they are opened over the page (iconsOpened).
     var laidColumnWidth: CGFloat { iconsOpened ? Metrics.iconColumn : columnWidth }

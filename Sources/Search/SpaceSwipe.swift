@@ -189,7 +189,7 @@ final class SpaceSwipe {
               !browser.folded || browser.peeking, overTabs(event, in: browser), !overEditing(event) else { return false }
         self.browser = browser
         if browser.prefs.library != nil {
-            if step > 0 { withAnimation(Motion.glide) { browser.prefs.library = nil } }
+            if step > 0 { browser.closeLibrary() }
             return true
         }
         let here = shown(browser)
@@ -817,7 +817,7 @@ final class SpaceSwipe {
         // Fingers to the left, or up, bring what is next.
         let step = travel < 0 ? 1 : -1
         if browser.prefs.library != nil {
-            if far, !cancelled, step > 0 { withAnimation(Motion.glide) { browser.prefs.library = nil } }
+            if far, !cancelled, step > 0 { browser.closeLibrary() }
             browser.spaceSwipe = 0
             return
         }

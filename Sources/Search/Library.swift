@@ -173,6 +173,13 @@ extension Browser {
         prefs.libraryHover = false
         withAnimation(Motion.glide) { prefs.library = page }
     }
+
+    @discardableResult
+    func closeLibrary() -> Bool {
+        guard prefs.arcLook, prefs.sidebar, !privateWindow, prefs.library != nil else { return false }
+        withAnimation(Motion.glide) { prefs.library = nil }
+        return true
+    }
 }
 
 struct LibraryDoor: View {
@@ -225,7 +232,11 @@ struct LibraryTip: View {
         .background(ArcLook.field, in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(ArcLook.line).allowsHitTesting(false))
         .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
-        .task(id: folder) { files = await libraryFiles(in: folder) }
+        .task(id: folder) {
+            files = []
+            let scanned = await libraryFiles(in: folder)
+            if !Task.isCancelled { files = scanned }
+        }
     }
 }
 
@@ -261,17 +272,22 @@ private struct LibrarySectionButton: View {
 
     var body: some View {
         Button(action: act) {
-            VStack(spacing: 4) {
-                Image(systemName: page.symbol).font(.system(size: 14))
-                Text(page.title).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.75)
+            HStack(spacing: 7) {
+                Image(systemName: page.symbol).font(.system(size: 13)).frame(width: 16)
+                Text(page.title).font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             .foregroundStyle(on ? ArcLook.accent : ArcLook.muted)
-            .frame(maxWidth: .infinity)
-            .frame(height: 40)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 34)
             .background(on ? ArcLook.live : ArcLook.hoverRow.opacity(hovering ? 1 : 0), in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .arcHelp(true, page.title, nil, beside: true, plain: page.title, hovered: hovering)
         .onHover { hovering = $0 }
         .onAppear { Bench.arcHover("rail:\(page.title)") { hovering = $0 } }
         .animation(ArcLook.ease, value: hovering)
@@ -285,37 +301,53 @@ struct LibraryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            DragStrip()
+                .frame(height: Metrics.strip)
+                .overlay(alignment: .leading) {
+                    if browser.ownLights { FullScreenLights(vertical: false) }
+                }
             header
-            content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            HStack(spacing: 0) {
+                VStack(spacing: 4) {
+                    ForEach(LibraryPage.allCases, id: \.self) { item in
+                        LibrarySectionButton(page: item, on: item == page) { prefs.library = item }
+                    }
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 8)
+                .frame(width: 109)
+                .frame(maxHeight: .infinity, alignment: .top)
+                Rectangle().fill(ArcLook.line).frame(width: 1)
+                content
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+                    .clipped()
+            }
+            .frame(minHeight: 0, maxHeight: .infinity)
+            .background(alignment: .top) { Rectangle().fill(ArcLook.line).frame(height: 1) }
         }
-        .padding(.top, Metrics.strip)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ArcLook.ground)
         .environment(\.colorScheme, .dark)
+        .accessibilityIdentifier("library-panel")
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text("Library").font(.system(size: 18, weight: .semibold)).foregroundStyle(ArcLook.ink)
-                Spacer()
-                Button { withAnimation(Motion.glide) { prefs.library = nil } } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(ArcLook.glyph)
-                        .frame(width: 26, height: 26)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close Library")
+        HStack {
+            Text("Library").font(.system(size: 18, weight: .semibold)).foregroundStyle(ArcLook.ink)
+            Spacer()
+            Button { browser.closeLibrary() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(ArcLook.glyph)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
             }
-            HStack(spacing: 4) {
-                ForEach(LibraryPage.allCases, id: \.self) { item in
-                    LibrarySectionButton(page: item, on: item == page) { prefs.library = item }
-                }
-            }
+            .buttonStyle(.plain)
+            .arcHelp(true, "Close Library", nil, plain: "Close Library")
+            .accessibilityLabel("Close Library")
         }
         .padding(.horizontal, ArcLook.inset)
-        .padding(.vertical, 6)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder private var content: some View {
@@ -338,7 +370,7 @@ private struct LibrarySpaces: View {
                     ForEach(browser.spaces) { space in
                         Button {
                             browser.switchSpace(to: space.id)
-                            withAnimation(Motion.glide) { browser.prefs.library = nil }
+                            browser.closeLibrary()
                         } label: {
                             HStack {
                                 SpaceLabel(space: space)
@@ -369,7 +401,9 @@ private struct LibraryEmpty: View {
         Text(message)
             .font(.system(size: 13))
             .foregroundStyle(ArcLook.muted)
+            .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
+            .padding(.horizontal, 8)
             .padding(.vertical, 22)
     }
 }
@@ -418,7 +452,7 @@ private struct ArchivedList: View {
                             .padding(.bottom, 4)
                         ForEach(group.tabs) { tab in
                             ArchivedRow(tab: tab) {
-                                browser.prefs.library = nil
+                                browser.closeLibrary()
                                 browser.reopen(tab)
                             }
                         }
@@ -484,7 +518,7 @@ private struct MediaGrid: View {
                             .background(ArcLook.field, in: RoundedRectangle(cornerRadius: 8))
                             .contentShape(Rectangle())
                             .onTapGesture {
-                                browser.prefs.library = nil
+                                browser.closeLibrary()
                                 _ = browser.open(keep.url, foreground: true)
                             }
                             .help(keep.name)
@@ -495,7 +529,11 @@ private struct MediaGrid: View {
                 .padding(.bottom, 8)
             }
         }
-        .task(id: folder) { files = await libraryFiles(in: folder) }
+        .task(id: folder) {
+            files = []
+            let scanned = await libraryFiles(in: folder)
+            if !Task.isCancelled { files = scanned }
+        }
     }
 }
 
@@ -519,6 +557,10 @@ private struct DownloadsList: View {
                 }
             }
         }
-        .task(id: folder) { files = await libraryFiles(in: folder) }
+        .task(id: folder) {
+            files = []
+            let scanned = await libraryFiles(in: folder)
+            if !Task.isCancelled { files = scanned }
+        }
     }
 }

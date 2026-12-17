@@ -407,8 +407,11 @@ struct SideBar: View {
                 >= SideFoot.keptWidth(prefs, spaces: spaces, dot: dot)
     }
 
-    var body: some View {
-        let _ = Bench.count("sidebar")
+    private var libraryPage: LibraryPage? {
+        prefs.arcLook && !browser.privateWindow ? prefs.library : nil
+    }
+
+    private var tabSidebar: some View {
         ZStack(alignment: .top) {
             // Not under the card for a new space: it isn't made of views that
             // would take the click first.
@@ -628,6 +631,18 @@ struct SideBar: View {
                 SpreadDoor(browser: browser).padding([.horizontal, .bottom], 10)
             }
         }
+    }
+
+    var body: some View {
+        let _ = Bench.count("sidebar")
+        ZStack(alignment: .top) {
+            if let page = libraryPage {
+                LibraryView(browser: browser, prefs: prefs, page: page)
+                    .transition(.offset(x: onRight ? 28 : -28).combined(with: .opacity))
+            } else {
+                tabSidebar.transition(.identity)
+            }
+        }
         .onChange(of: width) { _, _ in settleDoors() }
         .onChange(of: live == nil) { _, _ in settleDoors() }
         // Bench "edgetime": the edge held at a width, or let go (nil).
@@ -668,12 +683,6 @@ struct SideBar: View {
             if page != nil {
                 previewTask?.cancel()
                 libraryPreview = false
-            }
-        }
-        .overlay {
-            if prefs.arcLook, let page = prefs.library, !browser.privateWindow {
-                LibraryView(browser: browser, prefs: prefs, page: page)
-                    .transition(.move(edge: .leading))
             }
         }
         .onHover { inColumn = $0 }
@@ -740,9 +749,10 @@ struct SideBar: View {
         }
         // A fixed width with icons only: nothing to pull. The strip keeps
         // its edge, to be pulled back out to titles.
-        .overlay(alignment: innerEdge) { if !icons || strip { edge } }
+        .overlay(alignment: innerEdge) { if libraryPage == nil, !icons || strip { edge } }
         .onDrop(of: [.url, .text], isTargeted: $landing) { providers in
-            browser.take(providers)
+            guard libraryPage == nil else { return false }
+            return browser.take(providers)
         }
         // Another space's row comes in all at once, as a swipe lands it
         // (SpaceSwipe.slide): the glide and settle below, made for a tab or
@@ -833,7 +843,7 @@ struct SideBar: View {
                         }
                     }
                     .onEnded { _ in
-                        if let live { prefs.sideWidth = live - prefs.libraryExtra }
+                        if let live { prefs.sideWidth = live }
                         live = nil
                         grabbed = nil
                         letGo += 1
