@@ -27,10 +27,17 @@ final class ArcLookTests: XCTestCase {
     }
 
     func testPinColumnsAndOffByDefault() {
-        XCTAssertEqual((1...9).map(ArcLook.columns), [1, 2, 3, 4, 3, 3, 4, 4, 3])
+        XCTAssertEqual((1...9).map { ArcLook.columns($0, room: 307) }, [1, 2, 3, 4, 3, 3, 4, 4, 3])
+        XCTAssertEqual(ArcLook.columns(8, room: 261), 3)
+        XCTAssertEqual(ArcLook.columns(8, room: 262), 4)
+        XCTAssertEqual(ArcLook.columns(10, room: 329), 4)
+        XCTAssertEqual(ArcLook.columns(10, room: 330), 5)
+        XCTAssertEqual(ArcLook.columns(1, room: 0), 1)
+        XCTAssertTrue(ArcLook.cells(0, room: 307).isEmpty)
         let cells = ArcLook.cells(7, room: 272)
         XCTAssertEqual(Set(cells.map(\.width)).count, 1)
         XCTAssertEqual(cells.filter { $0.minY == 0 }.count, 4)
+        XCTAssertEqual(cells[3].maxX, 272, accuracy: 0.001)
         let key = Preferences.arcLookKey
         let saved = Store.settings.object(forKey: key)
         defer { Store.settings.set(saved, forKey: key) }

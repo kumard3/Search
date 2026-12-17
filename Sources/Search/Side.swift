@@ -23,9 +23,10 @@ enum ArcLook {
     static let pill: CGFloat = 28
     static let fill: CGFloat = 24
     static let radius: CGFloat = 10
-    static let tileHeight: CGFloat = 36
-    static let tileGap: CGFloat = 7
-    static let rowGap: CGFloat = 6.5
+    static let tileHeight: CGFloat = 42
+    static let tileGap: CGFloat = 10
+    static let tileMinimum: CGFloat = 58
+    static let defaultWidth: CGFloat = 327
     static let card: CGFloat = 8
     static let cardRadius: CGFloat = 8
     static let pitch: CGFloat = 17
@@ -58,16 +59,18 @@ enum ArcLook {
     static let dot = hex(0x3C3847)
     static let hoverRow = Color.white.opacity(0.055)
 
-    static func columns(_ count: Int) -> Int {
-        let rows = (count + 3) / 4
-        return rows == 0 ? 1 : (count + rows - 1) / rows
+    static func columns(_ count: Int, room: CGFloat) -> Int {
+        guard count > 1 else { return 1 }
+        let maxColumns = max(1, Int((room + tileGap) / (tileMinimum + tileGap)))
+        let rows = (count + maxColumns - 1) / maxColumns
+        return (count + rows - 1) / rows
     }
 
     static func cells(_ count: Int, room: CGFloat) -> [CGRect] {
-        let columns = columns(count)
-        let width = max(20, (room - CGFloat(columns - 1) * tileGap) / CGFloat(columns))
+        let columns = columns(count, room: room)
+        let width = max(0, (room - CGFloat(columns - 1) * tileGap) / CGFloat(columns))
         return (0..<count).map { index in
-            CGRect(x: CGFloat(index % columns) * (width + tileGap), y: CGFloat(index / columns) * (tileHeight + rowGap),
+            CGRect(x: CGFloat(index % columns) * (width + tileGap), y: CGFloat(index / columns) * (tileHeight + tileGap),
                    width: width, height: tileHeight)
         }
     }

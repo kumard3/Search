@@ -1711,7 +1711,12 @@ final class Preferences: ObservableObject {
     }
     nonisolated static let foldPinsKey = "spaces.foldPins"
     @Published var arcLook: Bool {
-        didSet { store.set(arcLook, forKey: Preferences.arcLookKey) }
+        didSet {
+            store.set(arcLook, forKey: Preferences.arcLookKey)
+            if arcLook, !oldValue, store.object(forKey: "sidebar.width") == nil {
+                sideWidth = ArcLook.defaultWidth
+            }
+        }
     }
     nonisolated static let arcLookKey = "spaces.arcLook"
     /// The spaces whose pinned rows are folded, kept through relaunches.
@@ -2303,7 +2308,8 @@ final class Preferences: ObservableObject {
         narrowed = store.bool(forKey: "sidebar.narrowed")
         // Built in, with no switch since 27 Nov 2026; a choice made before stands (see Retired).
         showsPlayer = Retired.on("sidebar.player", store)
-        let width = store.object(forKey: "sidebar.width") as? Double ?? Double(Metrics.side)
+        let defaultWidth = store.bool(forKey: Self.arcLookKey) ? ArcLook.defaultWidth : Metrics.side
+        let width = store.object(forKey: "sidebar.width") as? Double ?? Double(defaultWidth)
         sideWidth = min(Metrics.sideMax, max(Metrics.sideMin, CGFloat(width)))
         cards = store.object(forKey: "layout.cards") as? Bool ?? true
         cardsInFullScreen = store.bool(forKey: "layout.cardsFullScreen")
