@@ -2504,7 +2504,8 @@ struct ContentView: View {
             return true
         }
 
-        if ShortcutStore.shared.anyChanged || flags.contains(.control), let combo = KeyCombo(event: event) {
+        if ShortcutStore.shared.anyChanged || browser.prefs.usesSpaces || flags.contains(.control),
+           let combo = KeyCombo(event: event) {
             if let command = ShortcutStore.shared.customCommand(on: combo) {
                 if command.section == .spaces, !browser.showsSpaces { return false }
                 if command.section == .profiles, !Profiles.shared.several { return false }
